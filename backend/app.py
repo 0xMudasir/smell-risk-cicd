@@ -12,13 +12,19 @@ Halstead operator/operand counts that open-source extractors do not produce.
 
 Model, schema and thresholds load once at startup. CORS allows
 http://localhost:4200 and any https://*.github.io origin.
+
+If the FRONTEND_DIR environment variable points at a built Angular app (the
+Docker image sets it), that app is also served at "/", so the UI and the API
+share one origin and one port. Unset (local dev, tests, CI), nothing changes.
 """
 from __future__ import annotations
 
 import io
+import os
+from pathlib import Path
 
 import pandas as pd
-from flask import Flask, jsonify, request
+from flask import Flask, abort, jsonify, request, send_from_directory
 from flask_cors import CORS
 
 from predictor import Predictor
@@ -94,6 +100,18 @@ def create_app() -> Flask:
     @app.errorhandler(413)
     def too_large(_e):
         return jsonify({"error": "file_too_large", "max_bytes": MAX_UPLOAD_BYTES}), 413
+
+    frontend_dir = os.environ.get("FRONTEND_DIR")
+    if frontend_dir and (Path(frontend_dir) / "index.html").is_file():
+        @app.get("/", defaults={"path": ""})
+        @app.get("/<path:path>")
+        def frontend(path: str):
+            if path.startswith("api/"):
+                abort(404)
+            # send_from_directory rejects paths that escape frontend_dir
+            if path and (Path(frontend_dir) / path).is_file():
+                return send_from_directory(frontend_dir, path)
+            return send_from_directory(frontend_dir, "index.html")
 
     return app
 

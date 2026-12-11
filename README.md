@@ -100,6 +100,30 @@ cd frontend && npm start          # http://localhost:4200
 
 The research pages work with no API; the Predict page calls the local API.
 
+## Run with Docker
+
+One image holds both the Flask API and the built Angular dashboard. Only Docker
+Desktop is needed: no Python, Node or dataset on the machine.
+
+```powershell
+.\docker-run.ps1            # build the image, then create and start the container
+.\docker-run.ps1 -NoBuild   # reuse the last built image, recreate the container
+.\docker-run.ps1 -Stop      # stop and remove the container
+```
+
+Then open http://localhost:5000 (dashboard; Predict works because the API is on
+the same port) or http://localhost:5000/api/health.
+
+Without the script:
+
+```powershell
+docker build -t smell-risk-dashboard .
+docker run -d --name smell-risk-dashboard -p 5000:5000 smell-risk-dashboard
+```
+
+Port 5000 is fixed because the production build calls the API at
+`http://localhost:5000`. Stop any local `python backend/app.py` first.
+
 ## 5-minute demo script
 
 1. **Live site** — open https://0xmudasir.github.io/smell-risk-cicd/. Point out the

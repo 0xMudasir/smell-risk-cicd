@@ -1,0 +1,35 @@
+# Keep the build context small: only backend/ and frontend/ sources are needed.
+
+# raw dataset (~618 MB) and any intermediate data
+data/
+
+# ML pipeline sources, artifacts and reports (the image uses backend/model/ and
+# frontend/src/assets/results/, which are already exported)
+ml/
+
+# environments, dependencies, build output
+.venv/
+venv/
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/node_modules/
+frontend/dist/
+frontend/.angular/
+.angular/
+
+# VCS, editor, docs, misc
+.git/
+.github/
+.vscode/
+.idea/
+docs/
+*.pdf
+*.md
+backend/tests/
+.env
+.env.*
+Names.txt
+Dockerfile
+.dockerignore
+docker-run.ps1
