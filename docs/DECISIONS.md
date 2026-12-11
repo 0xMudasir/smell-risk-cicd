@@ -252,3 +252,55 @@ One entry per non-trivial decision: *decision, alternatives, reason, effect*
 - **Alternatives:** Downgrade numpy to a 3.11-compatible 2.4.x and retrain the model.
 - **Reason:** `model.joblib` was pickled with numpy 2.5.4 and xgboost 3.4.1; the safest guarantee that it deserializes is to install the *identical* versions, which means Python 3.12+. Downgrading numpy would mean retraining and risks the saved model. 3.13 also matches the owner's local environment exactly.
 - **Effect:** `ci.yml` uses `python-version: '3.13'` in both Python jobs; the lab's "3.11" is superseded. The model-smoke job now actually exercises the same stack the model was trained on.
+
+## Docker packaging (after P10)
+
+### D11.1 One multi-stage image serving the UI and the API on port 5000
+- **Decision:** A root `Dockerfile` builds the Angular app in a `node:20-slim` stage, then copies the browser bundle into a `python:3.13-slim` stage that runs the Flask API under gunicorn. When the `FRONTEND_DIR` environment variable is set (only the image sets it), Flask also serves the built dashboard at `/`. `docker-run.ps1` builds the image, replaces any old container, starts a new one on port 5000 and waits for `/api/health`.
+- **Alternatives:** (a) Two images (nginx for the UI, Python for the API) joined by docker compose. (b) One image running two processes (a static file server plus gunicorn).
+- **Reason:** The production build already calls `http://localhost:5000`. When the UI and the API share that one origin, the build needs no URL change and no CORS rule. One image and one process are simpler to build, run and explain than (a) or (b). Python 3.13 and the unchanged `backend/requirements.txt` keep the pinned stack that `model.joblib` needs (rule 6, D9.4). `libgomp1` is installed because xgboost needs the OpenMP runtime, which the slim image lacks.
+- **Effect:** `.\docker-run.ps1` gives a working dashboard with Predict at http://localhost:5000, with no Python, Node or dataset on the host. `.dockerignore` keeps `data/`, `ml/`, `.venv/` and `node_modules/` out of the build context. If `FRONTEND_DIR` is unset (local dev, tests, CI), `app.py` behaves as before. The host port is fixed at 5000 because the UI calls that URL.
+
+## Phase 12 - Explainable quality gate: offline evaluation (novelty N1-N4)
+
+### D12.1 Evaluate the gate offline, on the RQ3 folds, before building the CI job
+- **Decision:** `ml/src/gate_eval.py` evaluates the three-tier gate from the novelty proposal on the same five grouped-CV folds as RQ3, using the deployed XGBoost configuration (D5.3).
+- **Alternatives:** Build the GitHub Actions gate job first; evaluate on new folds or a random split.
+- **Reason:** The CI job cannot score real files until metric extraction is solved (D7.1), but N1-N4 can be answered now. Reusing the RQ3 folds makes the gate directly comparable with the replication.
+- **Effect:** `ml/artifacts/gate_eval.json` and `ml/reports/gate_eval_summary.md`. A run-time check confirms the evaluated tier rule is identical to `backend/predictor.py` `_risk_tier` (2,000 rows, passed).
+
+### D12.2 Pre-registered targets: recall 0.80, precision 0.50, top-3 explanation
+- **Decision:** Fix before the experiment: the elevated cut-off reaches flagged recall 0.80; the critical cut-off reaches model precision 0.50 over at least 50 training rows; two or more critical breaches also make an entity critical; explanations list the three largest SHAP values.
+- **Alternatives:** Tune the targets on the results; keep the hand-set 0.4 / 0.7 cut-offs from CLAUDE.md Section 6.
+- **Reason:** The novelty asks for a recall target "fixed before the experiment". 0.80 matches the high-recall operating point already used in RQ3 (`threshold_tuning`). Precision 0.50 means a failing check is right more often than wrong. The 50-row floor stops the cut-off from landing on a tiny, noisy tail.
+- **Effect:** Constants at the top of `gate_eval.py`, echoed under `preregistered` in the JSON.
+
+### D12.3 Learn cut-offs on inner out-of-fold probabilities, grouped by project
+- **Decision:** Inside each outer training fold, a 3-fold `StratifiedGroupKFold` on `Project` produces out-of-fold probabilities; the cut-offs are learned on those. Metric thresholds (warning = smelly median, critical = smelly Q3) are fit on the outer training fold. The test fold is scored once.
+- **Alternatives:** Learn cut-offs on in-sample training probabilities; learn them on the test fold.
+- **Reason:** In-sample XGBoost probabilities are over-confident, which would push the cut-offs too high. Grouping the inner split by project mirrors deployment on unseen projects, as in D2.
+- **Effect:** Learned c_elev 0.270 ± 0.038 and c_crit 0.822 ± 0.013 across folds. The precision target was reached on training in 5/5 folds, but blocked precision on the test folds is 0.446 ± 0.121, below the 0.50 target: the critical tier transfers imperfectly to unseen projects, and the report says so.
+
+### D12.4 Elevated cut-off targets the recall of the whole flag rule; critical targets model precision only
+- **Decision:** c_elev is the largest cut-off at which "p >= c OR any critical breach" reaches the recall target. c_crit is the smallest cut-off at which "p >= c" alone reaches the precision target, then raised to c_elev if lower.
+- **Alternatives:** Learn both cut-offs on the probability alone, or both on the full tier rule.
+- **Reason:** Recall of the union grows monotonically as c falls, so the target is met exactly with the fewest flags. Precision of the union is not monotonic, and the fixed breach clause can hold it below any target, so only the model part is tuned and the union's precision is reported.
+- **Effect:** Flagged recall on the test folds 0.806 ± 0.076 against the 0.80 target.
+
+### D12.5 Two baselines and a recall-matched gate for the success criterion
+- **Decision:** B1 = model at 0.5. B2 = paper thresholds alone (critical if any consensus metric exceeds its critical threshold, elevated if any exceeds its warning threshold). A second gate sets its recall target to B2's training-fold recall, which tests the stated success criterion: at a recall at least equal to the thresholds, does the gate flag fewer entities?
+- **Alternatives:** Compare only the pre-registered gate; place the matched operating point on the test fold.
+- **Reason:** At recall 0.80 the gate flags more than B2 by design, so the success criterion needs a matched comparison. Learning the matched cut-off on training data keeps it leakage-free.
+- **Effect:** The matched gate flags 0.191 ± 0.021 of entities against 0.267 ± 0.021 for B2, with flagged recall 0.622 vs 0.592 and precision 0.304 vs 0.204. It meets the success criterion in 4/5 folds (fewer flags in 5/5, recall not lower in 4/5).
+
+### D12.6 Keep 5 folds for Wilcoxon and report the p-value floor
+- **Decision:** Run the Wilcoxon signed-rank test over the 5 folds as the proposal specifies, and state that the smallest attainable two-sided p-value with n = 5 is 0.0625.
+- **Alternatives:** Repeat the CV with more seeds to raise n (changes the Phase 2 CV strategy, which rule 4 says to ask about first); use a different test.
+- **Reason:** Keeping the RQ3 folds keeps every number comparable. With n = 5, p < 0.05 cannot be reached, so the evidence is the direction and consistency across folds.
+- **Effect:** Comparisons where all 5 folds point the same way show p = 0.0625. If significance at 0.05 is needed, repeated CV is the option to discuss.
+
+### D12.7 Deployment cut-offs computed, not yet written to thresholds.json
+- **Decision:** `gate_eval.py` learns cut-offs for the deployed model from pooled out-of-fold probabilities (c_elev 0.282, c_crit 0.812) but does not overwrite `backend/model/thresholds.json` (still 0.4 / 0.7).
+- **Alternatives:** Write them straight into the deployed thresholds.
+- **Reason:** Changing them changes every API and dashboard prediction, so it should be a separate, reviewed step (train_final reads gate_eval.json, then export and re-test).
+- **Effect:** Values stored under `deployment_cutoffs` in `gate_eval.json`; the full-data metric thresholds match the deployed ones exactly.
