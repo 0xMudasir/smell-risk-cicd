@@ -9,7 +9,7 @@ import { buildInfo } from '../../environments/build-info';
   standalone: true,
   template: `
     <header class="top">
-      <div class="title">Smell Risk Dashboard</div>
+      <div class="title">Smell Risk Dashboard · Roll No. 232073</div>
       <div class="meta">
         <span class="model">Model {{ model() }}</span>
         <span class="pill" [class.on]="online() === true" [class.off]="online() === false">
