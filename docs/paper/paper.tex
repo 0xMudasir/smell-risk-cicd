@@ -1,0 +1,1144 @@
+% ---------------------------------------------------------------------------
+% An Explainable Quality Gate for Metric-Based Code Smell Prediction
+% First draft, LaTeX version of the Claude Doc of the same title.
+%
+% Build:  pdflatex paper.tex   (run twice so cross-references resolve)
+%         or upload this single file to Overleaf.
+% Needs only standard TeX Live / MiKTeX packages; all three figures are drawn
+% in TikZ/pgfplots from the numbers in ml/artifacts/, so no image files are needed.
+% Every number comes from ml/artifacts/*.json; paper numbers come from
+% ml/config/paper_reference.json and are labelled "Paper".
+% ---------------------------------------------------------------------------
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[hidelinks]{hyperref}
+
+% Set to \draftnotesfalse to drop the "Draft notes" section before submission.
+\newif\ifdraftnotes
+\draftnotestrue
+
+% Chart colours: one accent (ours) and one quiet grey (reference), as in the online draft.
+\definecolor{accent}{HTML}{2A6FDB}
+\definecolor{accentfill}{HTML}{E3EDFB}
+\definecolor{muted}{HTML}{B4B4A8}
+\definecolor{inkmuted}{HTML}{5B6672}
+\definecolor{okgreen}{HTML}{2E8B3E}
+\definecolor{warnamber}{HTML}{E0A21B}
+\definecolor{critred}{HTML}{C8372D}
+
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\setlist{itemsep=2pt,topsep=4pt}
+\captionsetup{font=small,labelfont=bf}
+
+\title{An Explainable Quality Gate for Metric-Based Code Smell Prediction:\\
+Replication and Evaluation in a CI/CD Workflow}
+\author{%
+  Mudasir Ali\\
+  {\small Reg.\ No.\ 232073, BSSE-F23(A), Air University, Islamabad}
+  \and
+  Ali Javeed Pirzada\\
+  {\small Co-author}}
+\date{First draft, 11 December 2026}
+
+\begin{document}
+\maketitle
+
+% ===========================================================================
+\begin{abstract}
+At a recall comparable to the base paper's metric thresholds, an explainable,
+tiered quality gate flags 19.1\% of code entities instead of 26.7\%, at higher
+precision (0.304 vs 0.204). Static quality metrics are known to predict risky
+code offline, but whether those predictions can be trusted and acted on inside a
+team's workflow is rarely measured.
+
+We replicate the method of Diouf et al., who predicted security bugs from static
+metrics, on SmellyCode++: 107,554 Java methods and classes from 89 projects,
+9.22\% of them smelly. Under leakage-safe pipelines and five-fold
+cross-validation grouped by project, the paper's patterns hold. Size and
+cyclomatic complexity dominate five importance methods. Smelly entities have
+medians 3.6 to 11.3 times those of clean ones. XGBoost ranks first of eleven
+classifiers (ROC-AUC 0.835, Nemenyi mean rank 1.0).
+
+We then design and evaluate an explainable quality gate. It combines the
+model's probability, per-entity SHAP explanations and the paper's warning and
+critical thresholds into three risk tiers. All cut-offs are learned on training
+folds only. The gate meets its pre-registered success criterion in four of five
+folds, and scoring with explanations costs about 58\,ms per 1,000 entities. The
+model, API and dashboard ship through a GitHub Actions CI/CD pipeline and a
+Docker image; running the gate as a CI job on changed files is the next step.
+
+\medskip
+\noindent\textbf{Keywords:} code smells; software metrics; quality gate;
+explainable AI; SHAP; XGBoost; CI/CD; replication.
+\end{abstract}
+
+% ===========================================================================
+\section{Introduction}\label{sec:intro}
+
+A metric-based risk model is only useful to a team if it can run on every
+change, say why it flagged something, and cost less review effort than it saves.
+This paper tests all three, starting from a replication.
+
+Diouf et al.~\cite{diouf2026} analysed 338,442 source files from seven
+open-source ecosystems, 33,294 of them affected by 7,685 confirmed security
+bugs. Five feature-importance methods converged on a small core of size and
+complexity metrics. Files involved in security fixes showed medians roughly
+three times those of clean files. Among eleven classifiers under time-series
+cross-validation, XGBoost performed best (recall 0.82, precision 0.95, ROC-AUC
+0.91).
+
+The study stops where practice begins. Its conclusion calls for a lightweight
+CI/CD integration of the thresholds and predictions, and for a study of the cost
+of acting on them. Three gaps follow:
+\begin{itemize}
+  \item \textbf{No operational integration.} Pre-commit hooks, tiered CI gates
+  and prioritised review are discussed as deployment options, but none is built
+  or evaluated.
+  \item \textbf{No per-file explanation.} Global importance rankings say which
+  metrics matter on average, not why one file was flagged. Unexplained warnings
+  feed the alert fatigue the authors warn about.
+  \item \textbf{Unvalidated thresholds.} The warning and critical thresholds are
+  the median and third quartile of the buggy class. Their precision, recall and
+  false-alarm rate as detectors are never measured.
+\end{itemize}
+
+We address these gaps on a different target, code smells, using the SmellyCode++
+dataset~\cite{smellycode}. The contributions are:
+\begin{itemize}
+  \item \textbf{A replication} of the base paper's three research questions on
+  107,554 Java entities. It uses grouped cross-validation, SMOTE inside training
+  folds only, PR-AUC, and fixes for nine reporting and method issues found in the
+  base study.
+  \item \textbf{An explainable quality gate} that turns the model's probability,
+  SHAP contributions~\cite{lundberg2017,lundberg2020} and the paper's thresholds
+  into three tiers (low, elevated, critical), each with a short, readable reason.
+  \item \textbf{A leakage-free evaluation of the gate} against two baselines,
+  answering four questions (N1 to N4) on detection quality, threshold validity,
+  review workload and explanation stability.
+  \item \textbf{A reproducible engineering artifact}: the ML pipeline, a Flask
+  inference API, an Angular dashboard, GitHub Actions CI/CD and a Docker image,
+  all driven from one repository with a fixed seed.
+\end{itemize}
+
+% ===========================================================================
+\section{Background and related work}\label{sec:background}
+
+\paragraph{Metric-based risk prediction.} Size and complexity metrics, including
+Halstead's software-science measures~\cite{halstead1977} and McCabe's cyclomatic
+complexity~\cite{mccabe1976}, have long been used as predictors of defect-prone
+code. Diouf et al.~\cite{diouf2026} apply this idea to security bugs at file
+level, with 25 metrics from SciTools Understand, five importance methods,
+Mann-Whitney tests with rank-biserial effect sizes, and eleven classifiers
+compared with Friedman and Nemenyi tests~\cite{demsar2006}.
+
+\paragraph{Machine learning for code smells.} Fontana et al.~\cite{fontana2016}
+compared many learners for smell detection and reported very high accuracy.
+Di~Nucci et al.~\cite{dinucci2018} showed that much of that accuracy came from
+how the dataset was built, and dropped sharply on a more realistic one. That
+lesson shapes our design: we group folds by project, check for label
+circularity, and run an ablation. SmellyCode++~\cite{smellycode} is a recent
+multi-label Java dataset with four smells: Long Method, God Class, Feature Envy
+and Data Class.
+
+\paragraph{Explanations for tree models.} SHAP~\cite{lundberg2017} attributes a
+prediction to its input features using Shapley values.
+TreeSHAP~\cite{lundberg2020} computes these exactly and quickly for tree
+ensembles such as XGBoost~\cite{chen2016}, which makes per-prediction
+explanations cheap enough to run inside a CI job.
+
+\paragraph{Class imbalance.} With about 9\% positives, SMOTE~\cite{chawla2002}
+oversamples the minority class. Applied before splitting, it leaks synthetic
+copies of test rows into training. We apply it only inside training folds.
+
+\paragraph{Quality gates.} Static-analysis platforms commonly let teams define
+pass or fail conditions on metrics before a merge. Those conditions are usually
+hand-set thresholds without measured precision or recall. Our gate keeps the
+familiar pass, warn and fail shape, but learns its cut-offs and reports what each
+tier costs.
+
+% ===========================================================================
+\section{Research questions}\label{sec:rq}
+
+The study asks seven questions: three replicate the base paper on code smells,
+four evaluate the gate (Table~\ref{tab:rq}).
+
+\begin{table}[htbp]
+\centering\small
+\caption{Research questions and their main measures.}\label{tab:rq}
+\begin{tabularx}{\textwidth}{@{}l L L@{}}
+\toprule
+ID & Question & Main measures\\
+\midrule
+RQ1 & Which static metrics matter most for predicting code smells? & Top-10 ranks from five methods; consensus lists\\
+RQ2 & Do smelly and clean entities differ, and do the paper's thresholds detect smells? & Medians and ratios; Mann-Whitney U; rank-biserial effect; threshold precision, recall, F1\\
+RQ3 & Which classifier predicts smells best under a leakage-safe protocol? & ROC-AUC, PR-AUC, F1, MCC; Friedman and Nemenyi\\
+N1 & Does the tiered gate keep the model's detection quality? & Recall, precision, MCC, PR-AUC per tier\\
+N2 & How well do the paper's thresholds work as detectors, and do validated or combined rules do better? & Precision, recall, F1 and flag rate per rule\\
+N3 & What review workload does the gate create? & Share flagged per tier; entities reviewed per true smell; scoring time\\
+N4 & Are the explanations stable and faithful? & Top-3 SHAP agreement across folds and models; overlap with threshold breaches\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+RQ1 to RQ3 compare patterns, not exact numbers, because the target (code smells)
+and the metric set (Halstead) differ from the base paper's. N1 to N4 come from
+the gate proposal and were fixed before the gate experiment ran.
+
+% ===========================================================================
+\section{Dataset}\label{sec:dataset}
+
+SmellyCode++~\cite{smellycode} gives a positive rate (9.22\%) close to the base
+paper's 9.84\% bug rate, but different metrics and a finer granularity
+(Table~\ref{tab:dataset}).
+
+\begin{table}[htbp]
+\centering\small
+\caption{The dataset used here against the base paper's.}\label{tab:dataset}
+\begin{tabularx}{\textwidth}{@{}l L L@{}}
+\toprule
+Property & SmellyCode++ (this study) & Base paper~\cite{diouf2026}\\
+\midrule
+Rows & 107,554 entities & 338,442 files\\
+Projects or ecosystems & 89 Java projects & 7 ecosystems\\
+Unit & Mixed: classes and their methods & File\\
+Target & \texttt{has\_smell} = any of 4 smells: 9,918 positive (9.22\%) & Security bug: 9.84\%\\
+Features & 14: Halstead family, Logical Lines, Cyclomatic Complexity & 25 Understand metrics + extension\\
+Time information & None & Time-ordered (time-series CV)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Labels.} Per-smell positive rates are 4.03\% God Class, 3.05\% Data
+Class, 1.86\% Feature Envy and 1.46\% Long Method. The method-level smells (Long
+Method, Feature Envy) and the class-level smells (God Class, Data Class) never
+occur in the same row, which confirms the mixed granularity. One class
+identifier recurs up to 17 times: the class row plus its method rows.
+
+\paragraph{Metrics.} Only Cyclomatic Complexity and Logical Lines have rough
+counterparts among the base paper's Understand metrics. The others are Halstead
+measures: distinct and total operators and operands, vocabulary, length,
+calculated length, volume, difficulty, effort, time and the delivered-bugs
+estimate. They are heavily collinear: 39 metric pairs have $|r| > 0.9$, and some
+are exact functions of others (Bugs = Volume / 3000, Time Required = Effort /
+18).
+
+\paragraph{Circularity.} If smell labels were produced by metric-threshold rules,
+a model trained on the same metrics would simply rediscover the rules. The
+dataset describes its annotation as based on prior studies, and the exact rule
+could not be confirmed. Single-metric separability is only moderate (largest
+Cohen's $d$ about 0.78), so no single metric is the label. We record circularity
+as plausible but unconfirmed, and test it with an ablation
+(Section~\ref{sec:rq3}).
+
+% ===========================================================================
+\section{Method}\label{sec:method}
+
+Every number in this paper is produced by scripts in one repository with seed 42
+and pinned library versions. Nothing is computed by hand.
+
+\subsection{Leakage-safe pipeline and validation}
+
+Each model is an imbalanced-learn pipeline: a standard scaler for
+scale-sensitive models only (logistic regression, SVMs, KNN, MLP, QDA), then
+SMOTE~\cite{chawla2002}, then the classifier. SMOTE and scaling are therefore fit
+on training folds only, and test folds keep the real 9.22\% ratio. Identifiers
+(file, project, class) are never features.
+
+SmellyCode++ has no date column, so the base paper's time-series split is not
+possible. We use \texttt{StratifiedGroupKFold} with five folds grouped by
+project: no project appears in both training and test. Per-fold smelly rates
+range from 9.13\% to 9.46\%. Grouping also keeps a class and its methods on the
+same side of every split.
+
+\subsection{Replication protocol (RQ1 to RQ3)}
+
+\begin{itemize}
+  \item \textbf{RQ1.} Linear and logistic regression $|$coefficients$|$ on
+  standardised features, XGBoost gain, ANOVA F-score and Boruta~\cite{kursa2010}.
+  Consensus = metrics in all five top-10 lists (strict) and in at least four.
+  Fix track: permutation importance on held-out folds and SHAP.
+  \item \textbf{RQ2.} For each consensus metric: per-class descriptive
+  statistics, Mann-Whitney U~\cite{mann1947} on full data and on a balanced
+  undersample, rank-biserial effect size, and Holm correction~\cite{holm1979}.
+  Thresholds follow the paper: warning = smelly median, critical = smelly third
+  quartile. Fix track: each threshold is evaluated as a detector on test folds,
+  after being fit on the training fold, and compared with a Youden-J
+  threshold~\cite{youden1950}.
+  \item \textbf{RQ3.} The eleven classifiers with the base paper's
+  hyperparameters, compared on accuracy, precision, recall, F1, MCC, ROC-AUC and
+  PR-AUC, then ranked with Friedman and Nemenyi tests~\cite{demsar2006}. Two
+  forced deviations: SVM, MLP and KNN train on stratified subsamples of each
+  training fold (12,000, 40,000 and 60,000 rows) for run time, and QDA needs a
+  small regularisation because exactly collinear metrics make its covariance
+  singular.
+  \item \textbf{Improvement track.} Nested randomised search inside each training
+  fold for XGBoost, Random Forest and AdaBoost; SMOTE against XGBoost's
+  \texttt{scale\_pos\_weight}; decision-threshold tuning; and a size ablation as
+  a circularity probe.
+\end{itemize}
+
+\subsection{The explainable quality gate}\label{sec:gate}
+
+The gate scores each entity with the replication's XGBoost model (the deployed
+configuration), explains the score, and assigns a tier from two signals: the
+probability $p$, and the number $B$ of consensus metrics above their critical
+threshold (Table~\ref{tab:tiers}, Figure~\ref{fig:gate}).
+
+\begin{table}[htbp]
+\centering\small
+\caption{Gate tiers and the action each would trigger in a pipeline.}\label{tab:tiers}
+\begin{tabularx}{\textwidth}{@{}l l L@{}}
+\toprule
+Tier & Condition & Action in a pipeline\\
+\midrule
+Low & $p < c_{\text{elev}}$ and $B = 0$ & Check passes; nothing is posted\\
+Elevated & Neither low nor critical & Check passes; the reason is posted for review\\
+Critical & $p \ge c_{\text{crit}}$ or $B \ge 2$ & Check fails until a reviewer approves\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    font=\sffamily\small,
+    box/.style={draw=muted, rounded corners=3pt, line width=0.8pt,
+                minimum width=3.3cm, minimum height=1.15cm, align=center},
+    built/.style={box, draw=accent, fill=accentfill, line width=1.1pt},
+    planned/.style={box, dashed},
+    flow/.style={-{Stealth[length=2.2mm]}, draw=muted, line width=0.8pt},
+    back/.style={flow, dashed},
+    lbl/.style={font=\sffamily\footnotesize, text=inkmuted}
+  ]
+  % top row
+  \node[box]     (push)  at (1.7,0)    {\textbf{Developer push}\\commit or PR};
+  \node[box]     (ci)    at (5.8,0)    {\textbf{CI checks}\\build and unit tests};
+  \node[planned] (ext)   at (9.9,0)    {\textbf{Metric extraction}\\changed files only};
+  \node[built]   (score) at (14.0,0)   {\textbf{Model scoring}\\probability + SHAP};
+  % decision
+  \node[draw=accent, fill=accentfill, line width=1.1pt, diamond, aspect=2.2,
+        inner sep=1.5pt, align=center] (tier) at (14.0,-2.6) {\textbf{Risk tier?}};
+  % bottom row
+  \node[planned] (retrain) at (1.7,-5.0)  {\textbf{Retraining}\\new labels and model};
+  \node[box, draw=okgreen, line width=1.1pt]   (pass)   at (5.8,-5.0)  {\textbf{Pass}\\check green};
+  \node[box, draw=warnamber, line width=1.1pt] (review) at (9.9,-5.0)  {\textbf{Review}\\reason posted on PR};
+  \node[box, draw=critred, line width=1.1pt]   (block)  at (14.0,-5.0) {\textbf{Block}\\fails until reviewed};
+  % main flow
+  \draw[flow] (push) -- (ci);
+  \draw[flow] (ci) -- (ext);
+  \draw[flow] (ext) -- (score);
+  \draw[flow] (score) -- (tier);
+  \draw[draw=muted, line width=0.8pt] (tier.west) -- (5.8,-2.6);
+  \draw[flow] (5.8,-2.6) -- (pass.north);
+  \draw[flow] (9.9,-2.6) -- (review.north);
+  \draw[flow] (tier.south) -- node[lbl, right] {critical} (block.north);
+  \node[lbl, above] at (6.6,-2.6) {low};
+  \node[lbl, above] at (10.9,-2.6) {elevated};
+  % feedback loop (planned)
+  \draw[back, -] (review.south) -- (9.9,-6.2);
+  \draw[back, -] (block.south) -- (14.0,-6.2) -- (1.7,-6.2);
+  \draw[back] (1.7,-6.2) -- (retrain.south);
+  \node[lbl, below] at (5.8,-6.2) {reviewer verdicts};
+  \draw[back] (retrain.north) -- (1.7,-1.3) -- (13.2,-1.3) -- (13.2,-0.575);
+  \node[lbl, above] at (4.3,-1.3) {redeployed via CI/CD};
+  % legend
+  \node[draw=accent, fill=accentfill, line width=1.1pt, rounded corners=2pt,
+        minimum width=0.6cm, minimum height=0.35cm] (lg1) at (0.6,-7.5) {};
+  \node[lbl, right=2pt of lg1] {built and evaluated in this paper};
+  \node[draw=muted, dashed, line width=0.8pt, rounded corners=2pt,
+        minimum width=0.6cm, minimum height=0.35cm] (lg2) at (7.6,-7.5) {};
+  \node[lbl, right=2pt of lg2] {planned, not yet built};
+\end{tikzpicture}}
+\caption{The explainable quality gate in a CI pipeline: every change is scored,
+explained and routed to one of three tiers. Solid blue boxes are built and
+evaluated in this paper; dashed boxes are planned.}\label{fig:gate}
+\end{figure}
+
+Scoring, explanation and tiering already run in the API and are evaluated in
+Section~\ref{sec:gate-results}. Metric extraction from changed files, the pass,
+review and block actions in CI, and retraining are planned
+(Section~\ref{sec:conclusion}).
+
+Each flagged entity carries a reason: its tier and probability, the metrics
+above warning or critical thresholds, and the three largest SHAP contributions.
+SHAP values come from XGBoost's built-in TreeSHAP, the same call the API makes,
+so no extra library is needed at inference time.
+
+\paragraph{Learning the cut-offs.} Inside each outer training fold, a three-fold
+inner split grouped by project gives out-of-fold probabilities, because
+in-sample XGBoost probabilities are over-confident. On those, with targets fixed
+before the experiment:
+\begin{align}
+  c_{\text{elev}} &= \max\,\{\, c : \mathrm{Recall}(p \ge c \;\lor\; B \ge 1) \ge 0.80 \,\},\label{eq:celev}\\
+  c_{\text{crit}} &= \min\,\{\, c : \mathrm{Precision}(p \ge c) \ge 0.50,\ |\{p \ge c\}| \ge 50 \,\}.\label{eq:ccrit}
+\end{align}
+The recall of the full flag rule grows as $c$ falls, so the largest such $c$
+meets the target with the fewest flags. Precision is targeted on the probability
+alone, because the fixed breach clause can hold the union's precision below any
+target. If $c_{\text{crit}}$ falls below $c_{\text{elev}}$ it is raised to
+$c_{\text{elev}}$. Metric thresholds are refit on each training fold, and the
+test fold is scored once.
+
+\paragraph{Baselines.} B1 is the model at a fixed 0.5 cut-off. B2 is the paper's
+thresholds alone: critical if any consensus metric is above its critical
+threshold, elevated if any is above its warning threshold. Because a gate at
+80\% recall flags more than B2 by design, a second gate, \emph{gate (matched)},
+sets its recall target to B2's training-fold recall. The proposal's success
+criterion is that, at a recall at least equal to B2's, the gate flags fewer
+entities. Paired differences over the five folds are tested with the Wilcoxon
+signed-rank test~\cite{wilcoxon1945}.
+
+\paragraph{Explanation measures (N4).} Agreement of the global top-3 SHAP
+features across folds; agreement of each entity's top-3 across the five fold
+models (3,000 stratified rows); and how often a flagged entity's top-3 names a
+metric that breached its threshold, against the rate expected for a random
+top-3.
+
+% ===========================================================================
+\section{Results: replication}\label{sec:replication}
+
+The base paper's three patterns hold on code smells: size and cyclomatic
+complexity dominate, smelly entities are several times larger than clean ones,
+and tree ensembles led by XGBoost win.
+
+\subsection{RQ1: feature importance}
+
+Logical Lines ranks first in all five methods, and also in held-out permutation
+importance and SHAP. The strict consensus (top-10 in all five methods) is Logical
+Lines, Total Operands, Vocabulary, Length and Calculated Length. The four-of-five
+consensus adds Volume, Bugs and Cyclomatic Complexity. Metric names cannot match
+the base paper's (Halstead vs Understand), but the families do: the paper's core
+is size (CountStmtExe, CountLineCode) plus cyclomatic complexity, and ours is
+size-scaled Halstead measures plus Cyclomatic Complexity.
+
+Coefficient-based rankings are unreliable here: with 39 near-duplicate metric
+pairs, coefficient weight splits arbitrarily among them. Boruta confirms all 14
+features, so its ranking comes only from its Random Forest tie-break. The
+strongest single correlation with the target is modest (point-biserial $|r|$
+about 0.23).
+
+\subsection{RQ2: statistics and thresholds}
+
+All eight consensus metrics separate the classes (Mann-Whitney U,
+$p < 10^{-300}$ on full data, all significant after Holm correction;
+Table~\ref{tab:rq2}).
+
+\begin{table}[htbp]
+\centering\small
+\caption{Clean and smelly medians of the consensus metrics, sorted by ratio.}\label{tab:rq2}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Metric & Clean median & Smelly median & Ratio & Rank-biserial\\
+\midrule
+Volume (and Bugs)     & 172  & 1,930 & 11.3$\times$ & 0.577\\
+Logical Lines         & 7    & 56    & 8.0$\times$  & 0.607\\
+Length                & 40   & 314   & 7.9$\times$  & 0.582\\
+Total Operands        & 33   & 252   & 7.6$\times$  & 0.583\\
+Cyclomatic Complexity & 2    & 12    & 6.0$\times$  & 0.494\\
+Calculated Length     & 75.6 & 411   & 5.4$\times$  & 0.541\\
+Vocabulary            & 20   & 71    & 3.6$\times$  & 0.540\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The base paper's ``3$\times$ rule'' appears and is stronger for smells: smelly
+medians are 3.6 to 11.3 times the clean medians. Effect sizes are large for seven
+metrics and medium for Cyclomatic Complexity.
+
+As detectors, the single-metric thresholds are weak. Fit on training folds and
+scored on test folds, the warning rule reaches F1 0.31 to 0.37 and the critical
+rule F1 0.32 to 0.36. The Youden-J threshold raises recall to 0.63 to 0.89 but
+drops precision to 0.15 to 0.20. The thresholds describe where smelly entities
+sit; they are not reliable rules on their own.
+
+\subsection{RQ3: classifiers}\label{sec:rq3}
+
+XGBoost ranks first on every fold (Nemenyi mean rank 1.0; Friedman
+$\chi^2 = 39.6$, $p = 2.0\times10^{-5}$; Table~\ref{tab:rq3}).
+Figure~\ref{fig:auc} compares each model's ROC-AUC with the base paper's.
+
+\begin{table}[htbp]
+\centering\small
+\caption{RQ3 classifiers: means over five grouped folds, base-paper
+hyperparameters, default 0.5 cut-off. Mean smelly rate 9.22\%.}\label{tab:rq3}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Model & Nemenyi rank & PR-AUC & Precision & Recall & F1 & MCC\\
+\midrule
+XGBoost             & 1.0  & 0.421 & 0.284 & 0.641 & 0.393 & 0.339\\
+AdaBoost            & 3.2  & 0.369 & 0.189 & 0.750 & 0.302 & 0.254\\
+Decision Tree       & 3.8  & 0.311 & 0.198 & 0.684 & 0.303 & 0.249\\
+Random Forest       & 5.0  & 0.341 & 0.161 & 0.864 & 0.271 & 0.235\\
+Linear SVM          & 5.2  & 0.393 & 0.253 & 0.528 & 0.341 & 0.271\\
+RBF SVM             & 5.4  & 0.280 & 0.206 & 0.637 & 0.310 & 0.249\\
+MLP                 & 6.2  & 0.382 & 0.197 & 0.628 & 0.300 & 0.235\\
+Logistic Regression & 6.4  & 0.387 & 0.222 & 0.566 & 0.318 & 0.248\\
+QDA                 & 9.2  & 0.363 & 0.355 & 0.415 & 0.376 & 0.311\\
+Naive Bayes         & 10.2 & 0.294 & 0.092 & 0.994 & 0.168 & $-0.042$\\
+KNN                 & 10.4 & 0.205 & 0.235 & 0.488 & 0.318 & 0.241\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Absolute scores are lower than the base paper's (XGBoost ROC-AUC 0.835 vs 0.91).
+The target differs, the feature set is smaller, and grouping by project is a
+harder test than a time split within projects. Linear models do much better than
+in the base paper (logistic regression 0.792 vs 0.51), so this feature set is
+more linearly separable. Naive Bayes degenerates as in the base paper, labelling
+almost everything smelly (recall 0.994, MCC $-0.042$).
+
+\paragraph{Improvement track.} Nested tuning lifts XGBoost to ROC-AUC 0.847 and
+PR-AUC 0.435, and Random Forest from 0.794 to 0.843; the base paper's Random
+Forest (10 trees, depth 3) is clearly under-powered. Replacing SMOTE with
+\texttt{scale\_pos\_weight} gives XGBoost ROC-AUC 0.847 and F1 0.400 without
+synthetic rows.
+
+\paragraph{Circularity probe.} Dropping the five strict-consensus size metrics
+lowers XGBoost ROC-AUC only from 0.835 to 0.816 (PR-AUC 0.421 to 0.381). Most of
+the signal survives without raw size, so the labels are not a trivial size
+threshold.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.62\textwidth, height=9.2cm,
+    xmin=0.45, xmax=1.0, ymin=0.4, ymax=11.6,
+    xtick={0.5,0.6,0.7,0.8,0.9,1.0},
+    xticklabel style={/pgf/number format/fixed, /pgf/number format/precision=1,
+                      /pgf/number format/fixed zerofill},
+    ytick={1,...,11},
+    yticklabels={KNN, Naive Bayes, QDA, MLP, Logistic Regression, Random Forest,
+                 RBF SVM, Linear SVM, Decision Tree, AdaBoost, XGBoost},
+    y tick label style={font=\small},
+    x tick label style={font=\small},
+    xlabel={ROC-AUC, mean over 5 folds}, xlabel style={font=\small},
+    xmajorgrids, grid style={black!10},
+    axis x line*=bottom, axis y line*=left, y axis line style={draw=none},
+    ytick style={draw=none},
+    clip=false,
+    legend style={at={(0.5,1.04)}, anchor=south, legend columns=2, draw=none,
+                  font=\small, /tikz/every even column/.append style={column sep=1em}},
+    legend cell align=left,
+  ]
+  % chance reference
+  \draw[dashed, black!45] (axis cs:0.5,0.4) -- (axis cs:0.5,11.6);
+  % connecting segments (ours to paper)
+  \addplot[muted, line width=1.3pt, forget plot] coordinates {(0.835,11) (0.91,11)};
+  \addplot[muted, line width=1.3pt, forget plot] coordinates {(0.809,10) (0.89,10)};
+  \addplot[muted, line width=1.3pt, forget plot] coordinates {(0.803,9)  (0.90,9)};
+  \addplot[muted, line width=1.3pt, forget plot] coordinates {(0.797,8)  (0.71,8)};
+  \addplot[muted, line width=1.3pt, forget plot] coordinates {(0.797,7)  (0.69,7)};
+  \addplot[muted, line width=1.3pt, forget plot] coordinates {(0.794,6)  (0.90,6)};
+  \addplot[muted, line width=1.3pt, forget plot] coordinates {(0.792,5)  (0.51,5)};
+  \addplot[muted, line width=1.3pt, forget plot] coordinates {(0.792,4)  (0.88,4)};
+  \addplot[muted, line width=1.3pt, forget plot] coordinates {(0.765,3)  (0.62,3)};
+  \addplot[muted, line width=1.3pt, forget plot] coordinates {(0.744,2)  (0.53,2)};
+  \addplot[muted, line width=1.3pt, forget plot] coordinates {(0.725,1)  (0.73,1)};
+  % Paper (Table 15 of [1])
+  \addplot[only marks, mark=*, mark size=2.3pt, color=muted] coordinates {
+    (0.91,11) (0.89,10) (0.90,9) (0.71,8) (0.69,7) (0.90,6)
+    (0.51,5) (0.88,4) (0.62,3) (0.53,2) (0.73,1)};
+  \addlegendentry{Paper (security bugs)}
+  % Ours (ml/artifacts/rq3_results.json)
+  \addplot[only marks, mark=*, mark size=2.9pt, color=accent] coordinates {
+    (0.835,11) (0.809,10) (0.803,9) (0.797,8) (0.797,7) (0.794,6)
+    (0.792,5) (0.792,4) (0.765,3) (0.744,2) (0.725,1)};
+  \addlegendentry{Ours (code smells)}
+  % ours minus paper
+  \node[font=\scriptsize, text=inkmuted, anchor=south east] at (axis cs:1.10,11.45) {Ours $-$ paper};
+  \node[font=\scriptsize, text=inkmuted, anchor=east] at (axis cs:1.10,11) {$-0.075$};
+  \node[font=\scriptsize, text=inkmuted, anchor=east] at (axis cs:1.10,10) {$-0.081$};
+  \node[font=\scriptsize, text=inkmuted, anchor=east] at (axis cs:1.10,9) {$-0.097$};
+  \node[font=\scriptsize, text=inkmuted, anchor=east] at (axis cs:1.10,8) {$+0.087$};
+  \node[font=\scriptsize, text=inkmuted, anchor=east] at (axis cs:1.10,7) {$+0.107$};
+  \node[font=\scriptsize, text=inkmuted, anchor=east] at (axis cs:1.10,6) {$-0.106$};
+  \node[font=\scriptsize, text=inkmuted, anchor=east] at (axis cs:1.10,5) {$+0.282$};
+  \node[font=\scriptsize, text=inkmuted, anchor=east] at (axis cs:1.10,4) {$-0.088$};
+  \node[font=\scriptsize, text=inkmuted, anchor=east] at (axis cs:1.10,3) {$+0.145$};
+  \node[font=\scriptsize, text=inkmuted, anchor=east] at (axis cs:1.10,2) {$+0.214$};
+  \node[font=\scriptsize, text=inkmuted, anchor=east] at (axis cs:1.10,1) {$-0.005$};
+\end{axis}
+\end{tikzpicture}
+\caption{ROC-AUC per classifier, ours (blue) against the base paper's Table~15
+(grey); the dashed line marks chance (0.5). XGBoost leads in both studies, but
+our models span 0.11 ROC-AUC where the paper's span 0.40, and the order below
+XGBoost does not carry over: the linear and probabilistic models that are weakest
+in the paper gain the most on our data, while the paper's tree ensembles lose the
+most. Sources: \texttt{ml/artifacts/rq3\_results.json} (ours) and
+\texttt{ml/config/paper\_reference.json} (Paper).}\label{fig:auc}
+\end{figure}
+
+% ===========================================================================
+\section{Results: the explainable quality gate}\label{sec:gate-results}
+
+At matched recall the gate beats the paper's thresholds on workload in every fold
+and meets the full success criterion in four of five. At the pre-registered 80\%
+recall, it flags more than a third of all entities.
+
+\subsection{N1: detection quality}
+
+Flagged means elevated or critical: a reviewer looks. Values in
+Table~\ref{tab:n1} are means $\pm$ standard deviation over the five test folds.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{N1: flagged entities (elevated or critical) per policy.}\label{tab:n1}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Policy & Recall & Precision & F1 & MCC & Flag rate\\
+\midrule
+Gate (recall target 0.80) & 0.806 $\pm$ 0.076 & 0.210 $\pm$ 0.027 & 0.333 $\pm$ 0.040 & 0.301 $\pm$ 0.058 & 0.356 $\pm$ 0.028\\
+Gate (matched to B2)      & 0.622 $\pm$ 0.081 & 0.304 $\pm$ 0.053 & 0.407 $\pm$ 0.060 & 0.352 $\pm$ 0.071 & 0.191 $\pm$ 0.021\\
+B1: model at 0.5          & 0.641 $\pm$ 0.069 & 0.284 $\pm$ 0.031 & 0.393 $\pm$ 0.041 & 0.339 $\pm$ 0.052 & 0.209 $\pm$ 0.011\\
+B2: thresholds alone      & 0.592 $\pm$ 0.108 & 0.204 $\pm$ 0.033 & 0.303 $\pm$ 0.050 & 0.234 $\pm$ 0.070 & 0.267 $\pm$ 0.021\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The learned elevated cut-off averaged $0.270 \pm 0.038$ and hit its recall target
+on the test folds (0.806). The matched gate has the highest F1 and MCC of all four
+policies, and B2 the lowest. Ranked by tier, the gate's three levels give a
+PR-AUC of 0.287, against 0.245 for B2's three levels. The model's probability
+itself reaches 0.421.
+
+The critical tier (``blocked'') is where the gate falls short. Its cut-off
+averaged $0.822 \pm 0.013$ and reached precision 0.50 on training data in every
+fold. On the test folds, blocked precision is $0.446 \pm 0.121$ at recall 0.397,
+blocking 8.5\% of entities; B2's critical tier gives 0.416 at recall 0.368,
+blocking 8.3\%. Both gates share this critical tier, because the matched cut-off
+stayed below $c_{\text{crit}}$. Precision tuned on known projects drops on unseen
+ones.
+
+\subsection{N2: thresholds as detectors}
+
+A threshold validated on training data beats both the paper's rules and the
+combined rules (Table~\ref{tab:n2}).
+
+\begin{table}[htbp]
+\centering\small
+\caption{N2: threshold rules scored on test folds. The best of each rule family
+is shown; all eight consensus metrics and all $k$ were evaluated.}\label{tab:n2}
+\begin{tabularx}{\textwidth}{@{}L l rrrr@{}}
+\toprule
+Rule, scored on test folds & Best metric or $k$ & Precision & Recall & F1 & Flag rate\\
+\midrule
+One metric above warning (paper)        & Logical Lines & 0.291 & 0.496 & 0.365 & 0.156\\
+One metric above critical (paper)       & Logical Lines & 0.632 & 0.252 & 0.359 & 0.037\\
+One metric, F1-optimal on training data & Logical Lines & 0.487 & 0.374 & 0.422 & 0.073\\
+At least $k$ metrics above warning      & $k = 8$       & 0.335 & 0.380 & 0.355 & 0.105\\
+At least $k$ metrics above critical     & $k = 1$       & 0.416 & 0.368 & 0.389 & 0.083\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Combining metrics adds little because they move together. Given one critical
+breach, 76.9\% of entities have two or more, and on average 4.4 metrics breach
+together. So in practice the ``two or more critical breaches'' clause means ``any
+critical breach''.
+
+\subsection{N3: review workload and CI cost}
+
+\begin{table}[htbp]
+\centering\small
+\caption{N3: review workload per policy and per tier of the pre-registered gate.}\label{tab:n3}
+\begin{tabular}[t]{@{}lc@{}}
+\toprule
+Policy & Reviewed per true smell\\
+\midrule
+Gate (matched to B2)      & 3.38 $\pm$ 0.57\\
+B1: model at 0.5          & 3.57 $\pm$ 0.44\\
+Gate (recall target 0.80) & 4.85 $\pm$ 0.71\\
+B2: thresholds alone      & 5.04 $\pm$ 0.87\\
+\bottomrule
+\end{tabular}
+\hfill
+\begin{tabular}[t]{@{}lccc@{}}
+\toprule
+Tier & Share of entities & Smelly rate & Share of smells\\
+\midrule
+Low      & 64.4\% & 2.8\%  & 19.4\%\\
+Elevated & 27.1\% & 13.9\% & 40.9\%\\
+Critical & 8.5\%  & 44.6\% & 39.7\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The pre-registered gate's tiers split the work unevenly (Table~\ref{tab:n3},
+right). The low tier passes two thirds of the code silently while missing one
+smell in five. The critical tier holds 40\% of all smells in 8.5\% of entities.
+Scoring, SHAP, breach checks and tiering together take $57.5 \pm 13.1$\,ms per
+1,000 entities, and loading the deployed model takes 0.01\,s, on a 28-thread
+Windows workstation. Metric extraction from source code is not included, because
+it is not built yet.
+
+\subsection{N4: stability and faithfulness of the explanations}
+
+\begin{itemize}
+  \item \textbf{Across retrained models, the top reason is fairly stable; the full
+  top-3 is not.} Explaining the same 3,000 entities with each of the five fold
+  models, all five agree on the top feature for 70.2\% of entities, but on the
+  exact top-3 set for only 22.1\%. Mean pairwise Jaccard similarity of the top-3
+  sets is 0.720.
+  \item \textbf{Global rankings vary more.} The top-3 features by mean $|$SHAP$|$
+  agree across folds with mean Jaccard $0.540 \pm 0.258$, and overlap with the RQ1
+  permutation top-3 at only $0.160 \pm 0.080$. Of the features named in flagged
+  entities' explanations, 53.2\% belong to the RQ1 consensus.
+  \item \textbf{Explanations and threshold breaches partly agree.} For flagged
+  entities with a critical breach, the top-3 names a breached metric in 78.0\% of
+  cases, against 62.4\% expected for a random top-3. For warning breaches the
+  figures are 87.4\% against 78.5\%.
+\end{itemize}
+
+The gaps partly reflect collinearity. When Volume and Bugs carry the same
+information, SHAP may credit either, so a different name does not necessarily
+mean a different reason.
+
+\subsection{Statistical tests}
+
+With five folds, the smallest two-sided $p$-value an exact Wilcoxon signed-rank
+test can give is 0.0625. Significance at 0.05 is therefore unattainable; we
+report direction and consistency across folds. Every comparison in
+Table~\ref{tab:wilcoxon} with $p = 0.0625$ had all five folds pointing the same
+way.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Paired Wilcoxon signed-rank tests over the five folds.}\label{tab:wilcoxon}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Comparison & Mean A & Mean B & $p$ (two-sided)\\
+\midrule
+Matched gate vs B2: flag rate      & 0.191 & 0.267 & 0.0625\\
+Matched gate vs B2: precision      & 0.304 & 0.204 & 0.0625\\
+Matched gate vs B2: recall         & 0.622 & 0.592 & 0.625\\
+Gate vs B1: recall                 & 0.806 & 0.641 & 0.0625\\
+Gate vs B1: flag rate              & 0.356 & 0.209 & 0.0625\\
+Gate vs B1: MCC                    & 0.301 & 0.339 & 0.0625\\
+Gate vs B2: blocked precision      & 0.446 & 0.416 & 0.0625\\
+Gate vs B2: block rate             & 0.085 & 0.083 & 0.4375\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The success criterion holds in four of five folds. The matched gate flagged fewer
+entities than B2 in all five, and its recall was at least B2's in four. In the
+fifth fold its recall was 0.663 against B2's 0.733 (Figure~\ref{fig:folds}).
+
+\begin{figure}[htbp]
+\centering
+\pgfplotsset{
+  foldpanel/.style={
+    scale only axis, width=4.6cm, height=4.0cm,
+    ymin=0.5, ymax=5.5, ytick={1,...,5},
+    xmajorgrids, grid style={black!10},
+    axis x line*=bottom, axis y line*=left, y axis line style={draw=none},
+    ytick style={draw=none},
+    tick label style={font=\small}, label style={font=\small},
+    clip=false,
+  },
+  gatept/.style={only marks, mark=*, mark size=2.9pt, color=accent},
+  basept/.style={only marks, mark=*, mark size=2.3pt, color=muted},
+  seg/.style={muted, line width=1.3pt, forget plot},
+}
+\begin{tikzpicture}
+\begin{axis}[foldpanel,
+    xmin=0, xmax=35, xtick={0,10,20,30}, xticklabel={\pgfmathprintnumber{\tick}\%},
+    yticklabels={Fold 5, Fold 4, Fold 3, Fold 2, Fold 1},
+    xlabel={Share of entities flagged (lower is better)},
+    legend style={at={(0,1.08)}, anchor=south west, legend columns=2, draw=none,
+                  font=\small, /tikz/every even column/.append style={column sep=1em}},
+    legend cell align=left,
+  ]
+  \addplot[seg] coordinates {(19.79,5) (24.94,5)};
+  \addplot[seg] coordinates {(20.97,4) (27.42,4)};
+  \addplot[seg] coordinates {(18.36,3) (24.14,3)};
+  \addplot[seg] coordinates {(20.89,2) (30.11,2)};
+  \addplot[seg] coordinates {(15.31,1) (26.79,1)};
+  \addplot[gatept] coordinates {(19.79,5) (20.97,4) (18.36,3) (20.89,2) (15.31,1)};
+  \addlegendentry{Gate, recall-matched}
+  \addplot[basept] coordinates {(24.94,5) (27.42,4) (24.14,3) (30.11,2) (26.79,1)};
+  \addlegendentry{Thresholds only (B2)}
+  \node[font=\scriptsize, text=inkmuted, anchor=south east] at (axis cs:47,5.35) {Gate $-$ B2};
+  \node[font=\scriptsize, text=inkmuted, anchor=east] at (axis cs:47,5) {$-5.2$\,pp};
+  \node[font=\scriptsize, text=inkmuted, anchor=east] at (axis cs:47,4) {$-6.5$\,pp};
+  \node[font=\scriptsize, text=inkmuted, anchor=east] at (axis cs:47,3) {$-5.8$\,pp};
+  \node[font=\scriptsize, text=inkmuted, anchor=east] at (axis cs:47,2) {$-9.2$\,pp};
+  \node[font=\scriptsize, text=inkmuted, anchor=east] at (axis cs:47,1) {$-11.5$\,pp};
+\end{axis}
+\end{tikzpicture}%
+\hspace{1.2cm}%
+\begin{tikzpicture}
+\begin{axis}[foldpanel,
+    xmin=30, xmax=80, xtick={30,40,50,60,70,80}, xticklabel={\pgfmathprintnumber{\tick}\%},
+    yticklabels={},
+    xlabel={Recall of true smells (higher is better)},
+  ]
+  \addplot[seg] coordinates {(67.49,5) (61.06,5)};
+  \addplot[seg] coordinates {(63.25,4) (58.53,4)};
+  \addplot[seg] coordinates {(46.34,3) (40.09,3)};
+  \addplot[seg] coordinates {(67.39,2) (62.82,2)};
+  \addplot[seg] coordinates {(66.34,1) (73.29,1)};
+  \addplot[gatept] coordinates {(67.49,5) (63.25,4) (46.34,3) (67.39,2) (66.34,1)};
+  \addplot[basept] coordinates {(61.06,5) (58.53,4) (40.09,3) (62.82,2) (73.29,1)};
+  \node[font=\scriptsize, text=inkmuted, anchor=south east] at (axis cs:97,5.35) {Gate $-$ B2};
+  \node[font=\scriptsize, text=inkmuted, anchor=east] at (axis cs:97,5) {$+6.4$\,pp};
+  \node[font=\scriptsize, text=inkmuted, anchor=east] at (axis cs:97,4) {$+4.7$\,pp};
+  \node[font=\scriptsize, text=inkmuted, anchor=east] at (axis cs:97,3) {$+6.3$\,pp};
+  \node[font=\scriptsize, text=inkmuted, anchor=east] at (axis cs:97,2) {$+4.6$\,pp};
+  \node[font=\scriptsize, text=critred, anchor=east] at (axis cs:97,1) {$-7.0$\,pp};
+\end{axis}
+\end{tikzpicture}
+\caption{The recall-matched gate flags fewer entities than the thresholds-only
+baseline (B2) in all five folds and keeps recall in four of five. In fold 5 (red)
+the gate's recall falls below B2's, which is why the success criterion holds in
+4 of 5 folds rather than all five. Each fold holds out whole projects; flagged
+means the elevated or critical tier. Source:
+\texttt{ml/artifacts/gate\_eval.json}, \texttt{per\_fold}.}\label{fig:folds}
+\end{figure}
+
+\subsection{What a developer reads}
+
+Each row of Table~\ref{tab:examples} is a held-out entity, explained with the
+thresholds and model of its own fold.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Three gate decisions as a developer would see them.}\label{tab:examples}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.5cm} l r l L >{\raggedright\arraybackslash}p{3.3cm}@{}}
+\toprule
+Project, class & Tier & $p$ & Smelly & Breaches & Largest SHAP contributions\\
+\midrule
+atlas-sources, \texttt{hivehookit} & Critical & 100\% & Yes &
+All 8 metrics above critical, e.g.\ Logical Lines $891 > 172$ &
+Logical Lines $+5.05$, Calculated Length $+2.15$, Difficulty $+1.44$\\
+\addlinespace
+bookkeeper, \texttt{recovercmd} & Critical & 22\% & No &
+Vocabulary $164 > 154$ and Calculated Length $1{,}156 > 1{,}074$ above critical; 6 more above warning &
+Calculated Length $+1.86$, Distinct Operators $-1.23$, Distinct Operands $-1.12$\\
+\addlinespace
+roller-weblogger, \texttt{indexoperation} & Elevated & 50\% & No &
+7 metrics above warning, none above critical &
+Calculated Length $+2.36$, Distinct Operands $-1.45$, Total Operands $-0.74$\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The second row shows the breach clause overruling a low model score and
+producing a false block. That is the case the critical tier's lower test
+precision comes from.
+
+% ===========================================================================
+\section{Engineering realisation}\label{sec:engineering}
+
+The model, its explanations and the research results ship as working software
+through a CI/CD pipeline and a single Docker image; the gate's own CI job is not
+built yet. The code is public at
+\url{https://github.com/0xMudasir/smell-risk-cicd}, and the dashboard is live at
+\url{https://0xmudasir.github.io/smell-risk-cicd/}.
+
+\paragraph{Pipeline.} Every push and pull request to \texttt{main} runs GitHub
+Actions in this order:
+\begin{itemize}
+  \item Backend job: install the pinned Python stack, byte-compile the backend and
+  ML sources, run 10 API tests.
+  \item Model smoke job: load the saved model and predict one row built from the
+  schema's medians, asserting a probability in $[0, 1]$.
+  \item Frontend job: production build of the Angular dashboard.
+  \item Deployment, only after CI succeeds on \texttt{main}: stamp the commit SHA
+  and run number into the build, then publish the dashboard to GitHub Pages. The
+  build tag in the dashboard's top bar shows which commit is live.
+\end{itemize}
+
+\paragraph{Inference API.} A Flask service loads the model, schema and
+thresholds once at start-up. It serves health, model-information and schema
+endpoints, single predictions, and CSV batches of up to 5,000 rows or 5\,MB. Each
+prediction returns the probability, the risk tier, every threshold breach and the
+five largest SHAP contributions. Inputs are validated: missing, non-numeric or
+negative values are rejected with HTTP 400. A median row is scored in about
+6\,ms.
+
+\paragraph{Dashboard.} An Angular application with seven pages (overview,
+dataset, features, thresholds, models, predict, pipeline) reads the research
+results as static JSON, so it works without the API. The predict page calls the
+API and draws a ``threshold ruler'' per metric, showing where a value sits
+against the clean median and the warning and critical thresholds.
+
+\paragraph{Container.} A two-stage Dockerfile builds the dashboard with Node 20,
+then runs the API under gunicorn on Python 3.13 and serves the built dashboard
+from the same port. The image runs as an unprivileged user and has a health check
+on the API. The built image is 1.26\,GB. A smoke test of the running container
+confirmed a healthy status, single and batch predictions, rejected invalid input,
+and blocked path-traversal requests.
+
+\paragraph{Reproducibility.} The four libraries the saved model depends on (numpy
+2.5.4, scikit-learn 1.9.1, xgboost 3.4.1, imbalanced-learn 0.14.2) are pinned to
+identical versions in the training and serving environments. The first CI run
+surfaced that numpy 2.5 needs Python 3.12 or later, so CI, the container and
+training all use Python 3.13. Each research question is reproduced from the raw
+dataset by one script with seed 42.
+
+\paragraph{Not yet built.} The gate as a CI job on changed files needs the 14
+metrics computed from source code. Common open-source analysers give cyclomatic
+complexity and line counts but not the Halstead operator and operand counts the
+model uses, so a code-to-metrics endpoint was deliberately left out.
+Section~\ref{sec:conclusion} describes the planned way around this.
+
+% ===========================================================================
+\section{Discussion}\label{sec:discussion}
+
+The gate's measurable gain is over the paper's thresholds, not over the model: it
+routes, explains and prices the model's signal rather than strengthening it.
+
+\paragraph{The gate versus the plain model.} The matched gate and the model at
+0.5 are close: F1 0.407 vs 0.393, recall 0.622 vs 0.641, flag rate 0.191 vs
+0.209. Tiering adds no detection power of its own. What it adds is a graded
+answer (pass silently, comment, block), a reason for every flag, and a cut-off
+chosen for a stated goal rather than left at 0.5. Against the paper's thresholds
+the gain is real: about 28\% fewer flags at similar recall, and precision up from
+0.204 to 0.304.
+
+\paragraph{The operating point is a team decision, and the data now prices it.}
+Catching 80\% of smells costs a review of 35.6\% of entities, about 4.9 per true
+smell. Matching the thresholds' recall costs 19.1\%, about 3.4 per true smell. A
+sensible deployment would make the elevated tier a non-blocking comment at the
+matched operating point, and keep blocking rare.
+
+\paragraph{The critical tier needs revision.} On unseen projects its precision
+(0.446) fell below the target set on training data (0.50). The breach clause is
+the likely cause: the consensus metrics move together, so ``two or more critical
+breaches'' almost always fires once one does, and it can block an entity the
+model scores at 22\%. A variant that requires the model to agree before a breach
+can block is the obvious next test.
+
+\paragraph{Learned versus hand-set cut-offs.} Learned from pooled out-of-fold
+probabilities, the deployed model's cut-offs would be 0.282 (elevated) and 0.812
+(critical). The API currently uses hand-set values of 0.4 and 0.7, so in
+production it flags fewer entities as elevated and blocks more often than the
+evaluated policy.
+
+\paragraph{Explanations: trust the headline, not the ranking.} The top
+contributor is stable across retrained models in 70\% of cases, but the exact
+top-3 set only in 22\%. A gate should lead with the top feature and the threshold
+breaches, which are deterministic, and treat the rest of the SHAP list as
+supporting detail.
+
+\paragraph{Observations on the base study.} Re-implementing the method surfaced
+nine issues, each fixed in our pipeline:
+\begin{enumerate}
+  \item Two F1 values in its results table cannot follow from the reported
+  precision and recall. Linear SVM (P 0.35, R 0.30) gives F1 $\approx$ 0.32, not
+  0.52; RBF SVM (P 0.29, R 0.36) gives $\approx$ 0.32, not 0.47. We compute every
+  metric from predictions.
+  \item Several density plots carry another metric's name on the x-axis. We draw
+  every figure from one function with the metric name passed once.
+  \item Categorical predictors (file extension, ecosystem) appear in the
+  importance tables although SMOTE assumes numeric inputs. Our dataset has no
+  categorical predictors.
+  \item Regression coefficients are ranked without stated standardisation, on
+  highly correlated metrics. We standardise and flag correlated pairs.
+  \item Pre-patch and post-patch versions of the same file appear with opposite
+  labels, inviting leakage across splits. We group splits by project.
+  \item Warning and critical thresholds are never validated as detectors. We
+  validate them on held-out folds (Sections~\ref{sec:replication}
+  and~\ref{sec:gate-results}).
+  \item Several models are weak and untuned (e.g.\ a 10-tree, depth-3 random
+  forest). We keep them for the replication and add nested tuning.
+  \item Accuracy is the headline metric on a 9.84\%-positive problem, and PR-AUC
+  is absent. We add PR-AUC and report mean $\pm$ standard deviation.
+  \item Minor reporting slips: a one-row discrepancy in the clean-file count, and
+  multiple-comparison correction mentioned only among the threats. We apply Holm
+  correction explicitly.
+\end{enumerate}
+
+% ===========================================================================
+\section{Threats to validity}\label{sec:threats}
+
+\paragraph{Construct validity.} The smell labels come from SmellyCode++, whose
+exact labelling rule we could not confirm. If labels were derived from metric
+thresholds, the model partly rediscovers them. The size ablation (ROC-AUC 0.835
+to 0.816) suggests the signal is not purely size, but an ablation on the
+confirmed rule-defining metrics would be stronger. SHAP explains the model's
+behaviour, not the cause of a smell.
+
+\paragraph{Internal validity.} SVM, MLP and KNN were trained on capped
+subsamples, and QDA needed regularisation, so their scores are not exactly the
+base paper's protocol. The gate's cut-offs are learned from inner models trained
+on about two thirds of each training fold, whose probabilities may differ
+slightly from the full-fold model's. All results use a single seed (42).
+
+\paragraph{External validity.} The data covers Java open-source projects and code
+smells, not security bugs, so the numbers do not transfer directly to the base
+paper's setting. Rows are methods and classes, not files; a file-level gate needs
+a roll-up rule. The metric set (Halstead) differs from the base paper's
+(Understand).
+
+\paragraph{Conclusion validity.} Five folds cap the Wilcoxon test at
+$p = 0.0625$, so no comparison can reach 0.05. Repeated cross-validation would
+raise the number of paired observations. The evaluation is retrospective: no live
+pull request was gated, and scoring times were measured on one workstation, not a
+CI runner.
+
+% ===========================================================================
+\section{Conclusion and future work}\label{sec:conclusion}
+
+The base paper's finding generalises from security bugs to code smells, and a
+learned, explainable gate turns it into a check that costs less review than the
+paper's own thresholds. Size and cyclomatic complexity dominate, smelly entities
+are 3.6 to 11.3 times larger than clean ones, and XGBoost leads eleven
+classifiers. Built on that model, the gate flags 28\% fewer entities than the
+thresholds at similar recall, attaches a reason to every flag, and states the
+review cost of each operating point. Its weak spot is the blocking tier, whose
+precision drops on unseen projects.
+
+Next steps, in order:
+\begin{enumerate}
+  \item \textbf{Metric parity for CI.} Either find a Java analyser that reproduces
+  SmellyCode++'s Halstead counts, or train a parity model on the metrics an
+  open-source tool can extract and report the accuracy lost.
+  \item \textbf{The gate as a CI job.} Score the changed files, write the tiers and
+  reasons to the job summary, file annotations and pull-request comments, and fail
+  the check on critical.
+  \item \textbf{A revised critical tier.} Test variants that require model
+  agreement before threshold breaches can block.
+  \item \textbf{Learned cut-offs in production.} Replace the hand-set 0.4 and 0.7
+  with the learned 0.282 and 0.812, then re-test the API and dashboard.
+  \item \textbf{Stronger statistics.} Repeated grouped cross-validation, to allow
+  significance testing at 0.05.
+  \item \textbf{Feedback loop and prospective study.} Store reviewer verdicts as
+  new labels, retrain on a schedule, and evaluate the gate on live pull requests.
+\end{enumerate}
+
+% ===========================================================================
+\begin{thebibliography}{99}\small
+
+\bibitem{diouf2026}
+M.~Diouf, E.~Toe, M.~Grichi, H.~Nakouri and F.~Jaafar, ``Predicting software
+security bugs using machine learning and quality metrics: An empirical study,''
+\emph{Computers, Materials \& Continua}, vol.~87, no.~3, 2026,
+doi:~\href{https://doi.org/10.32604/cmc.2026.077139}{10.32604/cmc.2026.077139}.
+
+\bibitem{lundberg2017}
+S.~M. Lundberg and S.-I. Lee, ``A unified approach to interpreting model
+predictions,'' in \emph{Advances in Neural Information Processing Systems 30
+(NeurIPS)}, 2017, pp.~4765--4774.
+
+\bibitem{lundberg2020}
+S.~M. Lundberg \emph{et al.}, ``From local explanations to global understanding
+with explainable AI for trees,'' \emph{Nature Machine Intelligence}, vol.~2,
+pp.~56--67, 2020.
+
+\bibitem{chen2016}
+T.~Chen and C.~Guestrin, ``XGBoost: A scalable tree boosting system,'' in
+\emph{Proc.\ 22nd ACM SIGKDD Int.\ Conf.\ Knowledge Discovery and Data Mining},
+2016, pp.~785--794.
+
+\bibitem{chawla2002}
+N.~V. Chawla, K.~W. Bowyer, L.~O. Hall and W.~P. Kegelmeyer, ``SMOTE: Synthetic
+minority over-sampling technique,'' \emph{Journal of Artificial Intelligence
+Research}, vol.~16, pp.~321--357, 2002.
+
+\bibitem{smellycode}
+[Authors to confirm], ``SmellyCode++: Multi-label dataset for code smell
+detection,'' \emph{Scientific Data}, 2025.
+\url{https://pmc.ncbi.nlm.nih.gov/articles/PMC12255726/}
+
+\bibitem{fontana2016}
+F.~Arcelli Fontana, M.~V. M\"{a}ntyl\"{a}, M.~Zanoni and A.~Marino, ``Comparing
+and experimenting machine learning techniques for code smell detection,''
+\emph{Empirical Software Engineering}, vol.~21, no.~3, pp.~1143--1191, 2016.
+
+\bibitem{dinucci2018}
+D.~Di~Nucci, F.~Palomba, D.~A. Tamburri, A.~Serebrenik and A.~De~Lucia,
+``Detecting code smells using machine learning techniques: Are we there yet?,''
+in \emph{Proc.\ IEEE 25th Int.\ Conf.\ Software Analysis, Evolution and
+Reengineering (SANER)}, 2018, pp.~612--621.
+
+\bibitem{halstead1977}
+M.~H. Halstead, \emph{Elements of Software Science}. New York: Elsevier
+North-Holland, 1977.
+
+\bibitem{mccabe1976}
+T.~J. McCabe, ``A complexity measure,'' \emph{IEEE Transactions on Software
+Engineering}, vol.~SE-2, no.~4, pp.~308--320, 1976.
+
+\bibitem{demsar2006}
+J.~Dem\v{s}ar, ``Statistical comparisons of classifiers over multiple data
+sets,'' \emph{Journal of Machine Learning Research}, vol.~7, pp.~1--30, 2006.
+
+\bibitem{wilcoxon1945}
+F.~Wilcoxon, ``Individual comparisons by ranking methods,'' \emph{Biometrics
+Bulletin}, vol.~1, no.~6, pp.~80--83, 1945.
+
+\bibitem{mann1947}
+H.~B. Mann and D.~R. Whitney, ``On a test of whether one of two random variables
+is stochastically larger than the other,'' \emph{Annals of Mathematical
+Statistics}, vol.~18, no.~1, pp.~50--60, 1947.
+
+\bibitem{holm1979}
+S.~Holm, ``A simple sequentially rejective multiple test procedure,''
+\emph{Scandinavian Journal of Statistics}, vol.~6, no.~2, pp.~65--70, 1979.
+
+\bibitem{youden1950}
+W.~J. Youden, ``Index for rating diagnostic tests,'' \emph{Cancer}, vol.~3,
+no.~1, pp.~32--35, 1950.
+
+\bibitem{kursa2010}
+M.~B. Kursa and W.~R. Rudnicki, ``Feature selection with the Boruta package,''
+\emph{Journal of Statistical Software}, vol.~36, no.~11, pp.~1--13, 2010.
+
+\end{thebibliography}
+
+% ===========================================================================
+\ifdraftnotes
+\section*{Draft notes (remove before submission)}
+Nine items to settle before this draft is submitted. Set
+\texttt{\textbackslash draftnotesfalse} in the preamble to hide this section.
+\begin{itemize}
+  \item Commit and push \texttt{ml/src/gate\_eval.py},
+  \texttt{ml/artifacts/gate\_eval.json} and the Docker files, so every number in
+  Sections~\ref{sec:gate-results} to~\ref{sec:discussion} is reproducible from the
+  public repository.
+  \item Confirm the SmellyCode++ author list for reference~\cite{smellycode}, and
+  its labelling rule if it can be found (Section~\ref{sec:threats}).
+  \item Check references \cite{lundberg2017}--\cite{chawla2002} and
+  \cite{fontana2016}--\cite{kursa2010} against their sources: volume, issue and
+  page numbers were written from memory.
+  \item Extend related work with a literature search: CI quality gates,
+  explanations for defect prediction, and machine-learning smell detection after
+  2018. The quality-gate paragraph in Section~\ref{sec:background} has no citation
+  yet.
+  \item Decide whether to apply the learned cut-offs (0.282 and 0.812) to the API
+  before submission. If so, update Sections~\ref{sec:discussion}
+  and~\ref{sec:conclusion}.
+  \item Keep the claims scoped: the gate is evaluated offline, and its CI job is
+  future work.
+  \item Decide whether to add repeated cross-validation for significance at 0.05.
+  It changes the CV strategy, so agree it first.
+  \item Consider adding the repository's figures (correlation heatmap, RQ1 rank
+  matrix). Regenerate the SHAP summary for the deployed model first: the current
+  one comes from a stand-in model.
+  \item Choose the venue or report template and its page limit, then convert.
+\end{itemize}
+\fi
+
+\end{document}
