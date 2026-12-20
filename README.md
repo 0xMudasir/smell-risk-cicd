@@ -1,5 +1,10 @@
 # Smell Risk Dashboard
 
+[![Backend CI](https://github.com/0xMudasir/smell-risk-cicd/actions/workflows/backend-ci.yml/badge.svg?branch=main)](https://github.com/0xMudasir/smell-risk-cicd/actions/workflows/backend-ci.yml)
+[![Frontend CI](https://github.com/0xMudasir/smell-risk-cicd/actions/workflows/frontend-ci.yml/badge.svg?branch=main)](https://github.com/0xMudasir/smell-risk-cicd/actions/workflows/frontend-ci.yml)
+[![Integration E2E](https://github.com/0xMudasir/smell-risk-cicd/actions/workflows/integration-e2e.yml/badge.svg?branch=main)](https://github.com/0xMudasir/smell-risk-cicd/actions/workflows/integration-e2e.yml)
+[![Deploy](https://github.com/0xMudasir/smell-risk-cicd/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/0xMudasir/smell-risk-cicd/actions/workflows/deploy.yml)
+
 Replicating the **method** of Diouf et al. (2026), *Predicting Software Security
 Bugs Using Machine Learning and Quality Metrics* (CMC 87(3), DOI
 10.32604/cmc.2026.077139), on a multi-label **code-smell** dataset, and carrying
@@ -53,7 +58,8 @@ php-api/   public REST API (PHP)
 frontend/  Angular dashboard (set up in Phase 8)
 docs/      DECISIONS.md, PAPER_REVIEW.md, REPORT.md
 data/      public dataset file, checksums, and data/README.md (raw CSV is gitignored)
-.github/   CI and CD workflows (set up in Phase 9)
+e2e/       Playwright tests for the running stack
+.github/   CI and CD workflows
 ```
 
 ## Setup
@@ -185,15 +191,24 @@ It uses port 5000. Stop any local `python backend/app.py` first.
 See `docs/REPORT.md` for the full write-up and `docs/PAPER_REVIEW.md` for the
 nine paper issues we fixed.
 
-## CI/CD and GitHub Pages (Phase 9)
+## CI/CD and GitHub Pages
 
-Workflows are in `.github/workflows/`:
+Workflows are in `.github/workflows/`. Each one reports on its own, so a broken PHP test does not hide the state of
+the Angular build.
 
-- **ci.yml** (push / PR to `main`): backend `compileall` + `pytest`, a model-smoke
-  job that loads `model.joblib` and predicts a row, and an Angular production build.
-- **deploy.yml**: on a successful CI run on `main`, generates `build-info.ts`,
-  builds with `--base-href "/<repo>/"` (read from the event, so no edit needed),
-  and deploys `dist/smell-risk-dashboard/browser` to GitHub Pages.
+| Workflow | Runs on | What it checks |
+|---|---|---|
+| **Backend CI** | changes in `php-api/`, `backend/` or `ml/src/` | PHP syntax, PSR-12 and PHPUnit; pytest for the ML service; one prediction with the real model |
+| **Frontend CI** | changes in `frontend/` | the `production` and `docker` Angular builds |
+| **Integration E2E** | every push and pull request to `main` | starts the full Compose stack and runs the Playwright tests in `e2e/` against it |
+| **Deploy to GitHub Pages** | a successful Integration E2E run on `main` | builds with `--base-href "/<repo>/"` and publishes the site |
+
+A pull request can only be merged into `main` after **Integration E2E** has passed. To run the same tests locally:
+
+```bash
+docker compose up -d --build --wait
+cd e2e && npm ci && npx playwright install chromium && npx playwright test
+```
 
 To make the site live (one-time, needs your GitHub account):
 
@@ -205,7 +220,7 @@ git push -u origin main
 # 2. GitHub → Settings → Pages → Source: "GitHub Actions"
 ```
 
-CI runs on push; on green, CD deploys and the top-bar build tag shows the new SHA
+The workflows run on push; when Integration E2E is green, CD deploys and the top-bar build tag shows the new SHA
 and run number on the live site (this is how the demo proves CD worked). The live
 Predict page calls the local PHP API (`docker compose up -d`); elsewhere it shows
 the offline state.

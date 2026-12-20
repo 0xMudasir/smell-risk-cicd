@@ -135,16 +135,16 @@ folds, adding PR-AUC and mean ± std, and applying a Holm correction.
 
 ## 8. The CI/CD lab workflow
 
-- **CI** (`.github/workflows/ci.yml`, on push/PR to `main`): backend `compileall` +
-  `pytest` (10 tests), a model-smoke job that loads `model.joblib` and predicts a
-  row, and an Angular production build. Runs on **Python 3.13** — the trained stack
-  (numpy 2.5.x) requires ≥3.12, which the first CI run surfaced.
-- **CD** (`deploy.yml`): on green CI it generates `build-info.ts`, builds with
-  `--base-href "/<repo>/"` (read from the event), and deploys the browser bundle to
-  GitHub Pages. The live top-bar build tag shows the commit SHA + run number —
-  the proof that CD ran.
-- **Backend hosting:** Flask runs locally; the live Predict page calls
-  `http://localhost:5000` and shows an offline state elsewhere.
+- **CI** is split into three workflows that report separately. `backend-ci.yml` tests the PHP API (PHPUnit, PSR-12),
+  the ML service (pytest) and the model file itself. `frontend-ci.yml` builds the Angular app. `integration-e2e.yml`
+  starts the full Compose stack and runs Playwright tests against it. Python jobs use **3.13**, because the trained
+  stack (numpy 2.5.x) needs 3.12 or later.
+- **Merge gate:** a repository ruleset requires the Integration E2E check before a pull request can be merged.
+- **CD** (`deploy.yml`): after a green Integration E2E run on `main`, it generates `build-info.ts`, builds with
+  `--base-href "/<repo>/"` (read from the event), and deploys the browser bundle to GitHub Pages. The build tag in the
+  top bar shows the commit SHA and run number, which proves that CD ran.
+- **Backend for the Pages site:** GitHub Pages serves static files only, so the Predict page there calls the PHP API
+  on `http://localhost:8000` and shows an offline state when it is not running.
 
 ## 9. Conclusions
 
