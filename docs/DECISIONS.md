@@ -454,3 +454,55 @@ One entry per non-trivial decision: *decision, alternatives, reason, effect*
 - **Alternatives:** All three browser engines; tests inside the Angular project.
 - **Reason:** `CAPSTONE.md` C5 asks for Chromium only. A separate package keeps test dependencies out of the UI image.
 - **Effect:** Browser-specific problems in Firefox or Safari would not be caught.
+
+## Phase C6 - Container images and AWS EC2
+
+### C6.1 Images are built in CI and pulled on the server
+- **Decision:** `publish-images.yml` builds the three images from the commit that passed Integration E2E on `main` and pushes them to GHCR as `sha-<7>` and `latest`. The server only pulls.
+- **Alternatives:** Build on the EC2 instance; use AWS ECR.
+- **Reason:** A 2 GB instance builds slowly, and images built in CI are the same every time they are pulled. GHCR needs no extra account or key. ECR would need IAM changes, which the guardrails forbid.
+- **Effect:** An update is a pull and a restart. If the packages are private, `update.sh` builds on the server instead.
+
+### C6.2 Only ports 22 and 80 are open
+- **Decision:** SSH from the owner's current address, HTTP from anywhere, nothing else. The PHP API listens on `127.0.0.1:8000` on the server.
+- **Alternatives:** Open 8000 so the GitHub Pages site can call the API; open 5000 for debugging.
+- **Reason:** nginx already forwards `/api`, so one public port is enough. The model service has no access control and must stay internal.
+- **Effect:** When the owner's address changes, running `provision.sh` again replaces the SSH rule.
+
+### C6.3 HTTP only
+- **Decision:** No HTTPS for the capstone.
+- **Alternatives:** Let's Encrypt with a domain; a CloudFront distribution.
+- **Reason:** A trusted certificate needs a domain name, and the guardrails rule out new accounts and other AWS services.
+- **Effect:** Listed as a limitation in the paper and the runbook. The app handles no logins or personal data.
+
+### C6.4 The EC2 scripts were tested without an AWS account
+- **Decision:** Run `provision.sh` against the moto AWS simulator, and `bootstrap.sh` in a clean Ubuntu 24.04 container.
+- **Alternatives:** Leave them untested until credentials exist.
+- **Reason:** No AWS credentials are configured on this machine, and mistakes are cheaper to find before real resources exist.
+- **Effect:** The logic is checked: create, reuse, replace the SSH address, restart a stopped instance. A simulator does not prove that a real deployment works, so C6 stays open until one has run (`C6_scripts_simulated.txt`).
+
+## Phase C7 - Ansible on the containers
+
+### C7.1 Connect through Docker, not SSH
+- **Decision:** The inventory uses the `community.docker.docker` connection.
+- **Alternatives:** Run an SSH server in each container.
+- **Reason:** SSH would add a second process, a key and an open port to every image, only for maintenance.
+- **Effect:** The playbook has to run on a machine that can reach the Docker engine: the laptop, or the EC2 host itself.
+
+### C7.2 A raw task installs Python first
+- **Decision:** The first task uses `raw`, which only needs a shell, to install `python3` and `python3-apt` where they are missing. Facts are gathered after it.
+- **Alternatives:** Add Python to the nginx and PHP images.
+- **Reason:** Ansible modules are Python programs, and those two images have no Python. The `ml` image has its own Python, but without the Debian `apt` bindings that the `apt` module needs.
+- **Effect:** The task reports "changed" only when it installs something, so the second run stays clean.
+
+### C7.3 Packages installed at run time do not last
+- **Decision:** Accept that they disappear when a container is recreated. `deploy/ec2/update.sh` runs the playbook after every update.
+- **Alternatives:** Put the six packages into the Dockerfiles.
+- **Reason:** The capstone asks for configuration management on running containers. Baking them in would be the durable choice for production.
+- **Effect:** After `docker compose up` recreates a container, its tools are missing until the playbook runs again.
+
+### C7.4 Ansible runs in a container on Windows
+- **Decision:** `scripts/ansible-idempotency.sh` uses an installed Ansible if there is one, and otherwise builds a small image (`ansible/Dockerfile`) and runs it with the Docker socket mounted.
+- **Alternatives:** Install Ansible in WSL.
+- **Reason:** Ansible does not run on Windows, and WSL here needs a sudo password. `CAPSTONE.md` C7 allows the container.
+- **Effect:** The same command works on Windows, Linux and EC2.

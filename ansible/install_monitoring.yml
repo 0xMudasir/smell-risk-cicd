@@ -1,0 +1,67 @@
+# Install and verify monitoring tools in the three application containers.
+# Run from this folder, with the Compose stack up:  ansible-playbook install_monitoring.yml
+- name: Monitoring tools in the application containers
+  hosts: app_containers
+  gather_facts: false
+
+  tasks:
+    # Ansible modules need Python, and two of the images do not have Debian's. The raw module
+    # only needs a shell, so it can install Python where it is missing.
+    - name: Bootstrap Python where it is missing
+      ansible.builtin.raw: |
+        if [ -x /usr/bin/python3 ] && /usr/bin/python3 -c 'import apt' 2>/dev/null; then
+          echo already-present
+        else
+          apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 python3-apt >/dev/null && echo installed-now
+        fi
+      register: bootstrap
+      changed_when: "'installed-now' in bootstrap.stdout"
+
+    - name: Gather facts
+      ansible.builtin.setup:
+
+    - name: Install the monitoring packages
+      ansible.builtin.apt:
+        name: "{{ monitoring_packages }}"
+        state: present
+        install_recommends: false
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Read the installed packages
+      ansible.builtin.package_facts:
+        manager: apt
+
+    - name: Check that every package is installed
+      ansible.builtin.assert:
+        that: monitoring_packages | difference(ansible_facts.packages.keys()) | length == 0
+        success_msg: "All {{ monitoring_packages | length }} packages are installed"
+
+    - name: Check that the tools run
+      ansible.builtin.command: "{{ item }}"
+      loop:
+        - ps -eo pid,user,comm
+        - ss -tln
+        - free -m
+      loop_control:
+        label: "{{ item.split() | first }}"
+      register: tools
+      changed_when: false
+
+    - name: Show the output
+      ansible.builtin.debug:
+        msg: "{{ item.stdout_lines }}"
+      loop: "{{ tools.results }}"
+      loop_control:
+        label: "{{ item.cmd | join(' ') }}"
+
+    # Names and versions only. A timestamp would make every run report a change.
+    - name: Write the report on the controller
+      ansible.builtin.template:
+        src: monitoring_report.j2
+        dest: "{{ playbook_dir }}/reports/{{ inventory_hostname }}.txt"
+        mode: "0644"
+      delegate_to: localhost
+      vars:
+        ansible_connection: local
+        ansible_python_interpreter: "{{ ansible_playbook_python }}"
