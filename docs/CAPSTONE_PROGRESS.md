@@ -4,9 +4,9 @@ Resume rule: read this file first, then continue from the first phase that is no
 
 | Phase | Status | PR |
 |---|---|---|
-| C0 Audit | done | see log |
-| C1 Repo hygiene + dataset | in progress | |
-| C2 PHP API | todo | |
+| C0 Audit | done | #2 |
+| C1 Repo hygiene + dataset | done | branch `chore/c1-repo-hygiene` |
+| C2 PHP API | in progress | |
 | C3 Angular to PHP | todo | |
 | C4 Docker + Compose | todo | |
 | C5 Decoupled CI + E2E | todo | |
@@ -50,3 +50,14 @@ Gap table at the start of the capstone:
 - **Machine note:** the older `smell-risk-dashboard` container holds port 5000, so local Flask test runs use 5001.
 - **Why (viva):** An audit first means later phases only fill real gaps. Checking logins early shows which steps can
   stall, and only AWS can. Writing the defaults down makes each later choice traceable.
+
+### C1 Repo hygiene + dataset
+
+- **Done:** public dataset file (5.8 MB, from 618 MB), raw/public switch, equivalence proof, `.env.example`,
+  `.gitignore` and `.gitattributes`, PR template, branching rules in the README.
+- **Files:** `ml/src/make_public_dataset.py`, `ml/src/check_public_dataset.py`, `data/public/`, `ml/config/pipeline.yaml`.
+- **Key output:** 107,554 rows, 9,918 smelly, 89 projects from both sources; the preprocessed tables are identical.
+- **Evidence:** `C1_dataset_equivalence.txt`, `C1_gitignore_and_tests.txt`.
+- **Why (viva):** The raw file is over GitHub's limit only because of a source-code column the pipeline never reads.
+  Dropping it lets anyone clone and reproduce. The licence was checked first (CC0), and the equality check proves the
+  smaller file changes no result.

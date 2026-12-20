@@ -1,0 +1,117 @@
+raw    = multi-smell-dataset-v1_2.csv
+public = smellycode_metrics.csv.gz
+
+check                                        raw                public  result
+rows                                     107,554               107,554  SAME
+smelly rows                                9,918                 9,918  SAME
+class ratio                             0.092214              0.092214  SAME
+projects                                      89                    89  SAME
+preprocessed table                  (107554, 22)          (107554, 22)  SAME
+audit report                          all fields            all fields  SAME
+parquet used for the results       existing file   rebuilt from public  SAME
+
+Per-project rows (raw | public):
+  jena                                        4979    4979
+  hive                                        4851    4851
+  hadoop                                      4336    4336
+  hbase                                       4288    4288
+  nifi                                        3873    3873
+  activemq                                    3802    3802
+  accumulo                                    3786    3786
+  beam                                        3726    3726
+  openjpa                                     3604    3604
+  cxf                                         3454    3454
+  cayenne                                     3031    3031
+  airavata                                    2893    2893
+  drill                                       2419    2419
+  calcite                                     2416    2416
+  cocoon                                      2011    2011
+  fop                                         2008    2008
+  kafka                                       1964    1964
+  wicket                                      1929    1929
+  jackrabbit                                  1908    1908
+  isis                                        1868    1868
+  tomcat                                      1692    1692
+  pulsar                                      1677    1677
+  tajo                                        1576    1576
+  storm                                       1520    1520
+  syncope                                     1508    1508
+  camel                                       1429    1429
+  ofbiz                                       1421    1421
+  directory-server                            1349    1349
+  commons-math3                               1320    1320
+  directory-studio                            1297    1297
+  kylin                                       1165    1165
+  karaf                                       1095    1095
+  olingo-odata                                1046    1046
+  uima-ruta                                   1043    1043
+  tez                                         1014    1014
+  ranger                                       965     965
+  jackrabbit-oak                               928     928
+  lucene                                       893     893
+  carbondata                                   891     891
+  samza                                        890     890
+  knox                                         885     885
+  struts                                       823     823
+  manifoldcf                                   784     784
+  reef                                         772     772
+  tika                                         735     735
+  avro                                         694     694
+  kerby                                        692     692
+  atlas-sources                                685     685
+  tinkerpop                                    684     684
+  giraph                                       668     668
+  archiva                                      655     655
+  cassandra                                    644     644
+  zeppelin                                     626     626
+  helix                                        616     616
+  bookkeeper                                   574     574
+  opennlp                                      565     565
+  openmeetings                                 564     564
+  maven                                        556     556
+  parquet                                      556     556
+  continuum                                    516     516
+  roller-weblogger                             515     515
+  openwebbeans                                 511     511
+  shiro                                        455     455
+  crunch                                       443     443
+  nutch                                        430     430
+  qpid-jms                                     411     411
+  commons-collections4                         378     378
+  commons-vfs                                  350     350
+  curator                                      305     305
+  flink                                        295     295
+  johnzon                                      261     261
+  commons-compress                             257     257
+  commons-lang3                                239     239
+  commons-net                                  208     208
+  commons-beanutils                            199     199
+  phoenix                                      189     189
+  commons-io                                   170     170
+  commons-dbcp2                                134     134
+  plc4x                                        121     121
+  commons-validator                            118     118
+  commons-codec                                 93      93
+  metron                                        81      81
+  jasml                                         73      73
+  commons-cli                                   41      41
+  clerezza                                      38      38
+  jfreechart                                    29      29
+  commons-email                                 29      29
+  commons-csv                                   21      21
+  jgrapht                                        1       1
+
+EQUIVALENT
+
+--- python -m ml.src.audit (data.source: public)
+Reading data/public/smellycode_metrics.csv.gz (skipping 'Code') ...
+Rows: 107,554  smelly: 9.22%
+Wrote ml\reports\dataset_audit.md and ml\artifacts\dataset_audit.json
+--- python -m ml.src.preprocess (data.source: public)
+Loading data/public/smellycode_metrics.csv.gz (Code column skipped) ...
+Saved 107,554 rows x 14 features -> data/processed/clean.parquet
+Target 'has_smell' positive rate: 9.22% over 89 projects
+
+Compared with the artifacts committed in October 2026, this run changes only the timestamp,
+the source path, the file's column count (21 instead of 22) and the last floating-point digit
+of two summary values. Raw and public agree exactly when run on the same day (table above).

@@ -1,6 +1,6 @@
 """Phase 1 - Dataset audit.
 
-Reads data/raw/<dataset>, writes ml/reports/dataset_audit.md and
+Reads the dataset set by `data.source` in pipeline.yaml (raw or public), writes ml/reports/dataset_audit.md and
 ml/artifacts/dataset_audit.json with: shape, dtypes, missing values, duplicates,
 per-smell positive rate, smell co-occurrence, per-project counts, date range, the
 metric list mapped to the paper's 25 Understand metrics, the label source, and the
@@ -13,17 +13,14 @@ Run:  python -m ml.src.audit
 """
 from __future__ import annotations
 
-import csv
 import json
 from datetime import datetime, timezone
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-# --- paths (kept simple; pipeline.yaml is finalised in Phase 2) ---
-ROOT = Path(__file__).resolve().parents[2]
-RAW = ROOT / "data" / "raw" / "multi-smell-dataset-v1_2.csv"
+from .config import ROOT, source_path
+
 REPORT_MD = ROOT / "ml" / "reports" / "dataset_audit.md"
 REPORT_JSON = ROOT / "ml" / "artifacts" / "dataset_audit.json"
 
@@ -57,20 +54,16 @@ METRIC_MAP = {
 }
 
 
-def _read_header(path: Path) -> list[str]:
-    with open(path, "r", encoding="utf-8", newline="") as fh:
-        return next(csv.reader(fh))
-
-
 def _fmt_int(n) -> str:
     return f"{int(n):,}"
 
 
-def load() -> pd.DataFrame:
-    header = _read_header(RAW)
+def load(source: str | None = None) -> tuple[pd.DataFrame, list[str]]:
+    path = source_path(source)
+    header = list(pd.read_csv(path, nrows=0).columns)  # handles plain and gzipped CSV
     usecols = [c for c in header if c != SOURCE_COL]
     # Everything except the smell labels and ids is numeric; let pandas infer, then coerce.
-    df = pd.read_csv(RAW, usecols=usecols, low_memory=False)
+    df = pd.read_csv(path, usecols=usecols, low_memory=False)
     return df, header
 
 
@@ -85,8 +78,8 @@ def numeric_metric_cols(df: pd.DataFrame) -> list[str]:
     return cols
 
 
-def build_report() -> dict:
-    df, header = load()
+def build_report(source: str | None = None) -> tuple[dict, pd.DataFrame]:
+    df, header = load(source)
     n_rows, n_cols_loaded = df.shape
     n_cols_total = len(header)
 
@@ -208,7 +201,7 @@ def build_report() -> dict:
 
     result = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "raw_file": str(RAW.relative_to(ROOT)),
+        "raw_file": source_path(source).relative_to(ROOT).as_posix(),
         "seed": SEED,
         "shape": {"rows": n_rows, "columns_total": n_cols_total, "columns_loaded": n_cols_loaded,
                   "note": f"'{SOURCE_COL}' column not loaded (raw source text)"},
@@ -423,7 +416,7 @@ def write_markdown(r: dict) -> None:
 
 
 def main() -> None:
-    print(f"Reading {RAW} (skipping '{SOURCE_COL}') ...")
+    print(f"Reading {source_path().relative_to(ROOT).as_posix()} (skipping '{SOURCE_COL}') ...")
     r, _df = build_report()
     REPORT_JSON.parent.mkdir(parents=True, exist_ok=True)
     REPORT_JSON.write_text(json.dumps(r, indent=2), encoding="utf-8")

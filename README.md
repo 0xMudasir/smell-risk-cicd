@@ -18,7 +18,8 @@ Owner: Mudasir Ali (BSSE-F23-A, Air University).
 top-bar build tag shows the commit SHA + Actions run number). The Predict page
 needs a local API (`python backend/app.py`); other pages work from static JSON.
 
-Built in stop-gated phases (see `CLAUDE.md` Section 5). **Phase 3 (RQ1) done.**
+Built in phases: P0 to P12 (`CLAUDE.md` Section 5), then the capstone phases C0 to C8
+(`CAPSTONE.md`, progress in `docs/CAPSTONE_PROGRESS.md`).
 
 Dataset identified as **SmellyCode++** (107,554 rows, 89 Java projects, 4 smells,
 9.22% smelly). Full profile in `ml/reports/dataset_audit.md`. CV =
@@ -50,7 +51,7 @@ ml/        reproducible ML pipeline (src scripts, config, artifacts, reports)
 backend/   Flask prediction API
 frontend/  Angular dashboard (set up in Phase 8)
 docs/      DECISIONS.md, PAPER_REVIEW.md, REPORT.md
-data/      raw dataset (gitignored) + data/README.md
+data/      public dataset file, checksums, and data/README.md (raw CSV is gitignored)
 .github/   CI and CD workflows (set up in Phase 9)
 ```
 
@@ -66,8 +67,8 @@ python -m venv .venv
 pip install -r ml/requirements.txt  # pipeline deps
 pip install -r backend/requirements.txt  # API deps
 
-# 2. Place the dataset (gitignored, ~618 MB) — see data/README.md
-#    data/raw/multi-smell-dataset-v1_2.csv
+# 2. Dataset: nothing to do. data/public/smellycode_metrics.csv.gz is in the repo.
+#    To use the 618 MB original instead, see data/README.md
 
 # 3. Frontend deps
 cd frontend && npm ci && cd ..
@@ -123,6 +124,16 @@ docker run -d --name smell-risk-dashboard -p 5000:5000 smell-risk-dashboard
 
 Port 5000 is fixed because the production build calls the API at
 `http://localhost:5000`. Stop any local `python backend/app.py` first.
+
+## Branching and commits
+
+- One branch per piece of work, named by type: `feat/`, `ci/`, `chore/`, `deploy/`,
+  `ops/` or `docs/`.
+- Commit messages follow [Conventional Commits](https://www.conventionalcommits.org):
+  `type(scope): summary`.
+- Work reaches `main` through a pull request, merged with a merge commit so the
+  branch history stays visible.
+- `main` is protected: the Integration E2E check has to pass first (set up in C5).
 
 ## 5-minute demo script
 

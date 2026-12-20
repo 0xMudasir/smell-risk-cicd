@@ -1,0 +1,16 @@
+$ git check-ignore -v .env test.pem test.key data/raw/multi-smell-dataset-v1_2.csv php-api/vendor/x
+.gitignore:8:.env	.env
+.gitignore:54:*.pem	test.pem
+.gitignore:55:*.key	test.key
+.gitignore:2:data/raw/	data/raw/multi-smell-dataset-v1_2.csv
+.gitignore:61:php-api/vendor/	php-api/vendor/x
+
+$ git ls-files data .env.example
+.env.example
+data/README.md
+data/public/CHECKSUMS.sha256
+data/public/README.md
+data/public/smellycode_metrics.csv.gz
+
+$ python -m pytest backend/tests -q
+10 passed in 4.19s

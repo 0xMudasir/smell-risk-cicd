@@ -1,30 +1,52 @@
 # Data
 
-The raw dataset is **not committed** (it is ~618 MB and lives under the gitignored
-`data/raw/`). To reproduce the pipeline, place the dataset file here:
+The dataset is **SmellyCode++** v1.2: 107,554 Java methods and classes from 89
+projects, with 14 metrics and 4 smell labels. It comes in two forms.
 
+| | Public file | Raw file |
+|---|---|---|
+| Path | `data/public/smellycode_metrics.csv.gz` | `data/raw/multi-smell-dataset-v1_2.csv` |
+| Size | 5.8 MB | 618 MB |
+| In the repo | yes | no, over GitHub's 100 MB limit (gitignored) |
+| Columns | 21 | 22 (adds `Code`, the Java source) |
+
+The pipeline never reads `Code`, so both files give the same preprocessed table.
+Proof: `docs/evidence/C1_dataset_equivalence.txt`.
+
+## Reproduce from the public file (default)
+
+Nothing to download. `data.source: public` is set in `ml/config/pipeline.yaml`.
+
+```powershell
+python -m ml.src.audit
+python -m ml.src.preprocess
 ```
-data/raw/multi-smell-dataset-v1_2.csv
+
+## Reproduce from the raw file
+
+1. Download `multi-smell-dataset-v1_2.csv` from
+   <https://doi.org/10.6084/m9.figshare.28519385.v1> into `data/raw/`.
+2. Set `data.source: raw` in `ml/config/pipeline.yaml`.
+3. Run the same two commands.
+
+To rebuild the public file and compare both sources:
+
+```powershell
+python -m ml.src.make_public_dataset
+python -m ml.src.check_public_dataset
 ```
 
-## Source
+Compare the raw file's hash with `data/public/CHECKSUMS.sha256`:
+`Get-FileHash data\raw\multi-smell-dataset-v1_2.csv`.
 
-- Dataset: **SmellyCode++** (v1.2), a multi-label code-smell dataset for Java.
-- Citation: *SmellyCode++: Multi-Label Dataset for Code Smell Detection*, KFUPM,
-  published in *Scientific Data* (July 2025).
-- Landing pages:
-  - <https://pmc.ncbi.nlm.nih.gov/articles/PMC12255726/>
-  - <https://pure.kfupm.edu.sa/en/publications/smellycode-multi-label-dataset-for-code-smell-detection/>
-- Licence: check the Scientific Data article (CC-BY likely); confirm before any redistribution.
-- Content: 107,554 rows over 89 Java OSS projects; 14 numeric metrics (Halstead +
-  cyclomatic + logical lines), 4 binary smell labels (Long method, God class,
-  Feature envy, Data class), plus `File`/`Project`/`Class` identifiers and a raw
-  `Code` source column.
-- Full profile: `ml/reports/dataset_audit.md`; summary in `CLAUDE.md` Section 2.
+## Licence and citation
 
-## Circularity note
+CC0 1.0. See `data/public/README.md`.
 
-If the smell labels were produced by a rule/metric-threshold tool, models trained
-on the same metrics can trivially rediscover the rule (label leakage). The Phase 1
-audit records the verdict and, if needed, Phase 5 runs an ablation dropping the
-rule-defining metrics. See `CLAUDE.md` Section 2.2.
+## Where the labels come from
+
+The dataset authors merged labels from earlier published studies and did not
+validate them again. Some of those studies labelled by hand, others used detection
+tools. Labels from tools can follow metric rules, which a model trained on the same
+metrics could rediscover. Phase 5 tests for this with an ablation
+(`CLAUDE.md` Section 2.2, `ml/reports/rq3_summary.md`).
