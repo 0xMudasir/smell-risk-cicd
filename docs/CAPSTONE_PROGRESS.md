@@ -10,9 +10,9 @@ Resume rule: read this file first, then continue from the first phase that is no
 | C3 Angular to PHP | done | #5 |
 | C4 Docker + Compose | done | #6 |
 | C5 Decoupled CI + E2E | done | #7 |
-| C6 Images + EC2 | files done (#10), **EC2 deployment waits for AWS access** | #10 |
+| C6 Images + EC2 | files done (#10), **EC2 deployment waits for AWS access** | #10, #12 |
 | C7 Ansible | done locally (#11), rerun on EC2 when it exists | #11 |
-| C8 Paper + final docs | in progress | #9 |
+| C8 Paper + final docs | done | #9 |
 
 ## Accounts (checked 2026-12-20)
 
@@ -131,3 +131,14 @@ Gap table at the start of the capstone:
 - **Key output:** first run `changed=3` on each container, second run `changed=0 failed=0` on all three.
 - **Evidence:** `C7_ansible_run1.txt`, `C7_ansible_run2.txt`, `ansible/reports/`.
 - **Why (viva):** Idempotent means that running it again changes nothing, so it is safe to repeat after every update.
+
+### C8 Paper, final docs and release
+
+- **Done:** paper in `elsarticle` with a "Reproducibility and DevOps" section, compiled PDF, checked references, evidence
+  map, README and report, release `v2.0.0`.
+- **Not done:** the cloud paragraph describes a tested script, not a live deployment.
+- **Files:** `docs/paper/`, `docs/CAPSTONE_EVIDENCE.md`, `.github/workflows/paper.yml`.
+- **Key output:** 16 pages, no undefined references.
+- **Evidence:** `C8_paper_build.txt`.
+- **Why (viva):** The paper points to a release, and the release contains the data, the code, the model and the
+  containers, so every number can be traced back.

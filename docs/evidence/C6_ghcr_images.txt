@@ -1,0 +1,31 @@
+Published images, 2026-12-20
+run: https://github.com/0xMudasir/smell-risk-cicd/actions/runs/50619033766 (commit 701e0b4)
+
+=== Requested without a login ===
+ghcr.io/0xmudasir/smell-risk-ml    latest       anonymous manifest request: HTTP 200
+ghcr.io/0xmudasir/smell-risk-ml    sha-701e0b4  anonymous manifest request: HTTP 200
+ghcr.io/0xmudasir/smell-risk-api   latest       anonymous manifest request: HTTP 200
+ghcr.io/0xmudasir/smell-risk-api   sha-701e0b4  anonymous manifest request: HTTP 200
+ghcr.io/0xmudasir/smell-risk-ui    latest       anonymous manifest request: HTTP 200
+ghcr.io/0xmudasir/smell-risk-ui    sha-701e0b4  anonymous manifest request: HTTP 200
+
+=== docker pull without a login, docker compose up --no-build, smoke test (on the laptop) ===
+ghcr.io/0xmudasir/smell-risk-api:sha-701e0b4
+ghcr.io/0xmudasir/smell-risk-ui:sha-701e0b4
+ghcr.io/0xmudasir/smell-risk-ml:sha-701e0b4
+ Container smell-api Waiting 
+ Container smell-ml Healthy 
+ Container smell-api Healthy 
+ Container smell-ui Healthy 
+NAME        IMAGE                                          STATUS
+smell-api   ghcr.io/0xmudasir/smell-risk-api:sha-701e0b4   Up 3 seconds (healthy)
+smell-ml    ghcr.io/0xmudasir/smell-risk-ml:sha-701e0b4    Up 6 seconds (healthy)
+smell-ui    ghcr.io/0xmudasir/smell-risk-ui:sha-701e0b4    Up 1 second (healthy)
+Smoke test of http://localhost:8080
+PASS  / returns the app
+PASS  health ok, model loaded, database ok
+PASS  schema has 14 features
+PASS  predict with the schema medians: low, probability 0.2093
+PASS  history has 9 row(s), including this prediction
+Smoke test passed
+[exited with code 0]

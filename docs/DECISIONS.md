@@ -481,6 +481,12 @@ One entry per non-trivial decision: *decision, alternatives, reason, effect*
 - **Reason:** No AWS credentials are configured on this machine, and mistakes are cheaper to find before real resources exist.
 - **Effect:** The logic is checked: create, reuse, replace the SSH address, restart a stopped instance. A simulator does not prove that a real deployment works, so C6 stays open until one has run (`C6_scripts_simulated.txt`).
 
+### C6.5 Images are pushed one at a time
+- **Decision:** The publish workflow pushes `ui`, `api` and `ml` in turn and reports each result.
+- **Alternatives:** Keep one `docker compose push` for all three.
+- **Reason:** GHCR answered "denied" in both attempts of the first run, and the parallel push hid which image was affected. The next run, with the workflow unchanged, succeeded, so the refusal was temporary. The cause is not known.
+- **Effect:** If it happens again, the log names the image. Re-running the job is the first thing to try.
+
 ## Phase C7 - Ansible on the containers
 
 ### C7.1 Connect through Docker, not SSH
