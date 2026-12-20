@@ -1,0 +1,25 @@
+# C0 tool and account audit, 2026-12-20T09:08Z
+Docker version 29.8.2, build 7fc2dff
+Docker Compose version v5.5.1
+node v24.13.0, npm 11.6.2
+Python 3.13.12
+gh version 2.103.2 (2026-10-23)
+php: MISSING
+composer: MISSING
+aws: MISSING
+latexmk: MISSING
+pdflatex: MISSING
+ansible: MISSING
+--- wsl -l -v
+  NAME              STATE           VERSION
+* kali-linux        Stopped         2
+  Ubuntu-24.04      Running         2
+  docker-desktop    Running         2
+--- accounts
+GitHub push: ok
+GitHub CLI: ok
+Docker: ok
+AWS: no CLI, no ~/.aws credentials
+EC2 key: absent (created in C6)
+--- baseline tests
+10 passed in 4.03s

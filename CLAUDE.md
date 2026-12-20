@@ -1,3 +1,5 @@
+> Capstone phases C0 to C8 are in `CAPSTONE.md`.
+
 # CLAUDE.md: Smell Risk Dashboard (paper replication + full CI/CD)
 
 > Working title: **Smell Risk Dashboard**. Suggested repo name: `smell-risk-cicd`.
