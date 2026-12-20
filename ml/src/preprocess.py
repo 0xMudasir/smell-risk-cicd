@@ -1,6 +1,7 @@
 """Phase 2 - Preprocessing.
 
-Loads the raw SmellyCode++ CSV (without the `Code` source column), builds the
+Loads SmellyCode++ from the source set in pipeline.yaml (`data.source`: raw or
+public, always without the `Code` source column), builds the
 `has_smell` target, validates columns, and saves a tidy parquet for the RQ
 scripts. Per D1.5 no rows are dropped (exact duplicates are genuinely distinct
 tiny methods; grouped-by-project CV handles leakage). Leakage rules from
@@ -10,28 +11,22 @@ Run:  python -m ml.src.preprocess
 """
 from __future__ import annotations
 
-import csv
 import json
 from datetime import datetime, timezone
 
 import pandas as pd
 
-from .config import ROOT, load_config, p
+from .config import load_config, p, source_path
 
 CFG = load_config()
 
 
-def _read_header(path) -> list[str]:
-    with open(path, "r", encoding="utf-8", newline="") as fh:
-        return next(csv.reader(fh))
-
-
-def load_raw() -> pd.DataFrame:
-    raw = p(CFG["paths"]["raw"])
+def load_raw(source: str | None = None) -> pd.DataFrame:
+    path = source_path(source)
     source_col = CFG["dataset"]["source_column_not_loaded"]
-    header = _read_header(raw)
+    header = pd.read_csv(path, nrows=0).columns  # handles plain and gzipped CSV
     usecols = [c for c in header if c != source_col]
-    return pd.read_csv(raw, usecols=usecols, low_memory=False)
+    return pd.read_csv(path, usecols=usecols, low_memory=False)
 
 
 def build(df: pd.DataFrame) -> pd.DataFrame:
@@ -98,7 +93,7 @@ def save(df: pd.DataFrame) -> dict:
 
 
 def main() -> None:
-    print("Loading raw dataset (Code column skipped) ...")
+    print(f"Loading {source_path().relative_to(p('.')).as_posix()} (Code column skipped) ...")
     df = load_raw()
     df = build(df)
     summary = save(df)

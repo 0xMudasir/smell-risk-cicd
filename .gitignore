@@ -48,3 +48,20 @@ Thumbs.db
 # ---- Reference paper PDF (copyrighted; keep local, do not publish) ----
 TSP_CMC_77139.pdf
 *.pdf
+!docs/paper/paper.pdf
+
+# ---- Keys (EC2 key pairs stay in ~/.ssh) ----
+*.pem
+*.key
+
+# ---- Ansible ----
+ansible/*.retry
+
+# ---- PHP API ----
+php-api/vendor/
+php-api/.phpunit.cache/
+
+# ---- End-to-end tests ----
+e2e/node_modules/
+e2e/playwright-report/
+e2e/test-results/

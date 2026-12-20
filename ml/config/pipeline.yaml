@@ -3,8 +3,14 @@
 
 seed: 42
 
+data:
+  # public = committed file without the unused `Code` column; raw = original 618 MB CSV.
+  # Both give the same preprocessed table (docs/evidence/C1_dataset_equivalence.txt).
+  source: public
+
 paths:
   raw: data/raw/multi-smell-dataset-v1_2.csv
+  public: data/public/smellycode_metrics.csv.gz
   clean_parquet: data/processed/clean.parquet   # generated, gitignored
   artifacts: ml/artifacts
   reports: ml/reports

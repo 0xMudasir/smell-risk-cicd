@@ -19,3 +19,12 @@ def load_config() -> dict:
 def p(rel: str) -> Path:
     """Resolve a repo-relative path from config to an absolute Path."""
     return ROOT / rel
+
+
+def source_path(source: str | None = None) -> Path:
+    """Dataset file for `source` ("raw" or "public"); defaults to data.source in the config."""
+    cfg = load_config()
+    source = source or cfg["data"]["source"]
+    if source not in ("raw", "public"):
+        raise ValueError(f"data.source must be 'raw' or 'public', got {source!r}")
+    return p(cfg["paths"][source])

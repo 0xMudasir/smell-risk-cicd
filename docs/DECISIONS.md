@@ -330,3 +330,29 @@ One entry per non-trivial decision: *decision, alternatives, reason, effect*
 - **Alternatives:** Discard it (forbidden by C0); ship it.
 - **Reason:** npm package names may not contain trailing spaces, and the edit has no visible purpose.
 - **Effect:** `package.json` matches `main` again and nothing was lost.
+
+## Phase C1 - Repo hygiene and public dataset
+
+### C1.1 Publish a derived dataset without the `Code` column
+- **Decision:** Commit `data/public/smellycode_metrics.csv.gz` (5.8 MB) and make it the default source.
+- **Alternatives:** Publish only the script and the checksums; Git LFS; a release asset.
+- **Reason:** The licence clearly allows it. The Figshare page and the DOI registration both state CC0 1.0. (The Figshare API returns an empty licence field, but it does the same for unrelated records that DataCite lists as CC BY and MIT, so the blank says nothing about this dataset.) The file is well under the 50 MB limit, so LFS adds nothing.
+- **Effect:** A fresh clone can run the pipeline with no download. Values are copied as text, and `docs/evidence/C1_dataset_equivalence.txt` shows the preprocessed tables are identical.
+
+### C1.2 Results were not regenerated
+- **Decision:** The audit and preprocess scripts were run from the public file as a check, then the committed artifacts were restored.
+- **Alternatives:** Commit the regenerated files.
+- **Reason:** The capstone rules freeze the ML results. The rerun changed only metadata and the last floating-point digit of two summary values.
+- **Effect:** Every published number still comes from the original run.
+
+### C1.3 `.gitattributes` forces LF for files used in containers
+- **Decision:** Shell, PHP, YAML, nginx and Ansible files are checked out with LF endings on every system.
+- **Alternatives:** Rely on each machine's `core.autocrlf`.
+- **Reason:** The laptop has `autocrlf=true`. A shell script with CRLF endings fails inside Linux, and PSR-12 requires LF for PHP.
+- **Effect:** The same checkout works on Windows, in Docker builds and on EC2.
+
+### C1.4 Label origin, partly resolving D1.4
+- **Decision:** Record what the published article says: labels were merged from earlier studies, some manual and some tool-based, and the dataset authors did not validate them again.
+- **Alternatives:** Leave the label source as "not confirmed".
+- **Reason:** The full article was behind a browser check in Phase 1 and is readable now.
+- **Effect:** Circularity stays plausible for the tool-based part, so the Phase 5 ablation remains the right check. Noted in `data/README.md`.
