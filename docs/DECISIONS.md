@@ -382,3 +382,23 @@ One entry per non-trivial decision: *decision, alternatives, reason, effect*
 - **Alternatives:** Clamp silently; fail the prediction; leave batches out of the statistics; one timeout for everything.
 - **Reason:** (a) and (e) report mistakes instead of hiding them. (b) keeps the main function working when a secondary one fails. (c) keeps the totals consistent. (d) 5,000 rows took about 2 s on the laptop, and a small EC2 instance is slower.
 - **Effect:** Each one is covered by a test, except the batch timeout value.
+
+## Phase C3 - Angular and the PHP API
+
+### C3.1 Two production builds, one code base
+- **Decision:** `production` (GitHub Pages) calls `http://localhost:8000`. `docker` calls the API on the page's own origin.
+- **Alternatives:** One build that finds the API address at run time; pointing Pages at the EC2 API.
+- **Reason:** Pages is served over HTTPS, and browsers block calls from an HTTPS page to an HTTP server such as the EC2 API (mixed content). `localhost` is exempt from that rule. So Pages stays the static research site, and EC2 hosts the full app.
+- **Effect:** Predict works on Pages only on a machine that runs the stack locally. Elsewhere it shows the offline state.
+
+### C3.2 Fonts are not inlined at build time
+- **Decision:** Turn off font inlining in both production builds.
+- **Alternatives:** Keep it; bundle the font files.
+- **Reason:** Angular downloaded the Google Fonts stylesheet during every build. When the network dropped, the build failed. CI, Docker and EC2 builds should not depend on that site.
+- **Effect:** The page loads the same stylesheet through the existing link in `index.html`. The look is unchanged.
+
+### C3.3 The single-image demo uses the `docker` configuration
+- **Decision:** The root `Dockerfile` now builds with `--configuration docker`.
+- **Alternatives:** Leave it on `production`, which now points to port 8000.
+- **Reason:** In that image Flask serves the page and the API from one port, so the same-origin build is the right one.
+- **Effect:** `docker-run.ps1` keeps working. Its history panel says that the history needs the PHP API.

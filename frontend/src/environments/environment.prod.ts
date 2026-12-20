@@ -1,7 +1,6 @@
-// Default (Section 8.4): the live Pages site calls a local Flask API, so Predict
-// works on the presenter's machine and shows the offline state elsewhere. Point
-// this at a hosted API if one is deployed (ask the owner first).
+// GitHub Pages: the site is static, so Predict calls the PHP API on the visitor's own
+// machine (docker compose up -d). Without it, the page shows the offline state.
 export const environment = {
   production: true,
-  apiBaseUrl: 'http://localhost:5000',
+  apiBaseUrl: 'http://localhost:8000',
 };

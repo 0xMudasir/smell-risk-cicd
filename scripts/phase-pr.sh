@@ -7,7 +7,7 @@ title="$1"; body="$2"
 branch="$(git branch --show-current)"
 [[ "$branch" != main ]] || { echo "Run this on a phase branch, not on main"; exit 1; }
 
-git push -q -u origin "$branch"
+git push -q -u origin "$branch" 2>&1 | grep -v "^remote" || true
 gh pr view --json number >/dev/null 2>&1 || gh pr create --base main --title "$title" --body-file "$body"
 
 # GitHub needs a moment to register the checks after a push.
@@ -19,5 +19,5 @@ gh pr checks --watch --fail-fast --interval 10 >/dev/null || { gh pr checks; exi
 gh pr checks
 gh pr merge --merge --delete-branch
 git switch -q main
-git pull -q
+git pull -q >/dev/null
 git log --oneline -1
