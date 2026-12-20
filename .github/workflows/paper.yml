@@ -1,0 +1,37 @@
+name: Paper
+
+# Compiles the paper and keeps the PDF as an artifact. Fails on LaTeX errors and undefined references.
+on:
+  push:
+    branches: [main]
+    paths: &paths ['docs/paper/**', '.github/workflows/paper.yml']
+  pull_request:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pdf:
+    name: Build the PDF
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install LaTeX
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends latexmk lmodern cm-super \
+            texlive-latex-extra texlive-publishers texlive-pictures texlive-fonts-recommended texlive-science >/dev/null
+      - name: Compile
+        working-directory: docs/paper
+        run: |
+          latexmk -pdf -interaction=nonstopmode -halt-on-error paper.tex > build.txt || { tail -60 build.txt; exit 1; }
+          if grep -E 'undefined (references|citations)|multiply defined' paper.log; then exit 1; fi
+          grep -E '^Output written|^Overfull' paper.log
+      - uses: actions/upload-artifact@v7
+        with:
+          name: paper
+          path: docs/paper/paper.pdf

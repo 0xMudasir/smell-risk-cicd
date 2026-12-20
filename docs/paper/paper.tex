@@ -1,15 +1,11 @@
-% ---------------------------------------------------------------------------
 % An Explainable Quality Gate for Metric-Based Code Smell Prediction
-% First draft, LaTeX version of the Claude Doc of the same title.
 %
-% Build:  pdflatex paper.tex   (run twice so cross-references resolve)
-%         or upload this single file to Overleaf.
-% Needs only standard TeX Live / MiKTeX packages; all three figures are drawn
-% in TikZ/pgfplots from the numbers in ml/artifacts/, so no image files are needed.
-% Every number comes from ml/artifacts/*.json; paper numbers come from
+% Build:  latexmk -pdf paper.tex   (or upload this single file to Overleaf)
+% Uses the Elsevier class elsarticle, which TeX Live, MiKTeX and Overleaf include. All figures are drawn
+% in TikZ/pgfplots, so no image files are needed.
+% Results come from ml/artifacts/*.json and docs/evidence/; the base paper's numbers come from
 % ml/config/paper_reference.json and are labelled "Paper".
-% ---------------------------------------------------------------------------
-\documentclass[11pt,a4paper]{article}
+\documentclass[preprint,11pt,a4paper,number]{elsarticle}
 
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
@@ -30,9 +26,8 @@
 \pgfplotsset{compat=1.18}
 \usepackage[hidelinks]{hyperref}
 
-% Set to \draftnotesfalse to drop the "Draft notes" section before submission.
-\newif\ifdraftnotes
-\draftnotestrue
+\providecommand{\doi}[1]{\href{https://doi.org/#1}{doi:#1}}
+\journal{Information and Software Technology}
 
 % Chart colours: one accent (ours) and one quiet grey (reference), as in the online draft.
 \definecolor{accent}{HTML}{2A6FDB}
@@ -47,18 +42,16 @@
 \setlist{itemsep=2pt,topsep=4pt}
 \captionsetup{font=small,labelfont=bf}
 
-\title{An Explainable Quality Gate for Metric-Based Code Smell Prediction:\\
-Replication and Evaluation in a CI/CD Workflow}
-\author{%
-  Mudasir Ali\\
-  {\small Reg.\ No.\ 232073, BSSE-F23(A), Air University, Islamabad}
-  \and
-  Ali Javeed Pirzada\\
-  {\small Co-author}}
-\date{First draft, 11 December 2026}
-
 \begin{document}
-\maketitle
+\begin{frontmatter}
+
+\title{An Explainable Quality Gate for Metric-Based Code Smell Prediction:
+Replication and Evaluation in a CI/CD Workflow}
+
+\author[air]{Mudasir Ali\corref{cor}}
+\author{Ali Javeed Pirzada}
+\cortext[cor]{Corresponding author.}
+\affiliation[air]{organization={Air University}, city={Islamabad}, country={Pakistan}}
 
 % ===========================================================================
 \begin{abstract}
@@ -81,13 +74,18 @@ model's probability, per-entity SHAP explanations and the paper's warning and
 critical thresholds into three risk tiers. All cut-offs are learned on training
 folds only. The gate meets its pre-registered success criterion in four of five
 folds, and scoring with explanations costs about 58\,ms per 1,000 entities. The
-model, API and dashboard ship through a GitHub Actions CI/CD pipeline and a
-Docker image; running the gate as a CI job on changed files is the next step.
-
-\medskip
-\noindent\textbf{Keywords:} code smells; software metrics; quality gate;
-explainable AI; SHAP; XGBoost; CI/CD; replication.
+model runs behind a public API and dashboard as three containers. An end-to-end
+test must pass before any change is merged, and the data, code and container
+definitions are public. Running the gate as a CI job on changed files is the next
+step.
 \end{abstract}
+
+\begin{keyword}
+code smells \sep software metrics \sep quality gate \sep explainable AI \sep
+SHAP \sep XGBoost \sep CI/CD \sep replication
+\end{keyword}
+
+\end{frontmatter}
 
 % ===========================================================================
 \section{Introduction}\label{sec:intro}
@@ -132,9 +130,10 @@ dataset~\cite{smellycode}. The contributions are:
   \item \textbf{A leakage-free evaluation of the gate} against two baselines,
   answering four questions (N1 to N4) on detection quality, threshold validity,
   review workload and explanation stability.
-  \item \textbf{A reproducible engineering artifact}: the ML pipeline, a Flask
-  inference API, an Angular dashboard, GitHub Actions CI/CD and a Docker image,
-  all driven from one repository with a fixed seed.
+  \item \textbf{A reproducible engineering artifact}: the ML pipeline with its
+  dataset, a Flask model service, a PHP API and an Angular dashboard in one public
+  repository. Three CI workflows test it, Docker Compose runs it, and Ansible
+  configures its containers (Section~\ref{sec:devops}).
 \end{itemize}
 
 % ===========================================================================
@@ -241,10 +240,11 @@ are exact functions of others (Bugs = Volume / 3000, Time Required = Effort /
 
 \paragraph{Circularity.} If smell labels were produced by metric-threshold rules,
 a model trained on the same metrics would simply rediscover the rules. The
-dataset describes its annotation as based on prior studies, and the exact rule
-could not be confirmed. Single-metric separability is only moderate (largest
-Cohen's $d$ about 0.78), so no single metric is the label. We record circularity
-as plausible but unconfirmed, and test it with an ablation
+dataset merges labels from earlier studies, some assigned by hand and some by
+tools, and its authors did not validate them again~\cite{smellycode}. The risk is
+therefore real for the tool-labelled part. Single-metric separability is only
+moderate (largest Cohen's $d$ about 0.78), so no single metric is the label. We
+treat circularity as plausible and test it with an ablation
 (Section~\ref{sec:rq3}).
 
 % ===========================================================================
@@ -850,58 +850,177 @@ precision comes from.
 % ===========================================================================
 \section{Engineering realisation}\label{sec:engineering}
 
-The model, its explanations and the research results ship as working software
-through a CI/CD pipeline and a single Docker image; the gate's own CI job is not
-built yet. The code is public at
-\url{https://github.com/0xMudasir/smell-risk-cicd}, and the dashboard is live at
-\url{https://0xmudasir.github.io/smell-risk-cicd/}.
+The model, its explanations and the research results run as three services: a web
+application, a public REST API and an internal model service
+(Figure~\ref{fig:architecture}). The gate's own CI job is not built yet.
 
-\paragraph{Pipeline.} Every push and pull request to \texttt{main} runs GitHub
-Actions in this order:
-\begin{itemize}
-  \item Backend job: install the pinned Python stack, byte-compile the backend and
-  ML sources, run 10 API tests.
-  \item Model smoke job: load the saved model and predict one row built from the
-  schema's medians, asserting a probability in $[0, 1]$.
-  \item Frontend job: production build of the Angular dashboard.
-  \item Deployment, only after CI succeeds on \texttt{main}: stamp the commit SHA
-  and run number into the build, then publish the dashboard to GitHub Pages. The
-  build tag in the dashboard's top bar shows which commit is live.
-\end{itemize}
+\paragraph{Model service.} A Flask service loads the model, schema and thresholds
+once at start-up. Each prediction returns the probability, the risk tier, every
+threshold breach and the five largest SHAP contributions. A median row is scored
+in about 6\,ms. The service has no public port.
 
-\paragraph{Inference API.} A Flask service loads the model, schema and
-thresholds once at start-up. It serves health, model-information and schema
-endpoints, single predictions, and CSV batches of up to 5,000 rows or 5\,MB. Each
-prediction returns the probability, the risk tier, every threshold breach and the
-five largest SHAP contributions. Inputs are validated: missing, non-numeric or
-negative values are rejected with HTTP 400. A median row is scored in about
-6\,ms.
+\paragraph{Public API.} A PHP~8.4 API (Slim~4) is the only entry point. It
+validates input against the model's schema, forwards valid requests to the model
+service, stores a history of predictions in SQLite, and decides which browser
+origins may call it. Missing, non-numeric or negative values are rejected with
+HTTP 400 before they reach the model, and an unreachable model gives HTTP 502.
+CSV batches hold up to 5,000 rows or 5\,MB. The model is not ported to PHP: the
+saved model only loads in the Python environment it was trained in, and a second
+implementation would have to be kept equal to the first.
 
 \paragraph{Dashboard.} An Angular application with seven pages (overview,
 dataset, features, thresholds, models, predict, pipeline) reads the research
-results as static JSON, so it works without the API. The predict page calls the
-API and draws a ``threshold ruler'' per metric, showing where a value sits
-against the clean median and the warning and critical thresholds.
-
-\paragraph{Container.} A two-stage Dockerfile builds the dashboard with Node 20,
-then runs the API under gunicorn on Python 3.13 and serves the built dashboard
-from the same port. The image runs as an unprivileged user and has a health check
-on the API. The built image is 1.26\,GB. A smoke test of the running container
-confirmed a healthy status, single and batch predictions, rejected invalid input,
-and blocked path-traversal requests.
-
-\paragraph{Reproducibility.} The four libraries the saved model depends on (numpy
-2.5.4, scikit-learn 1.9.1, xgboost 3.4.1, imbalanced-learn 0.14.2) are pinned to
-identical versions in the training and serving environments. The first CI run
-surfaced that numpy 2.5 needs Python 3.12 or later, so CI, the container and
-training all use Python 3.13. Each research question is reproduced from the raw
-dataset by one script with seed 42.
+results as static JSON, so those pages work without the API. The predict page
+calls the API, draws a ``threshold ruler'' per metric that shows where a value
+sits against the clean median and the two thresholds, and lists recent
+predictions.
 
 \paragraph{Not yet built.} The gate as a CI job on changed files needs the 14
 metrics computed from source code. Common open-source analysers give cyclomatic
 complexity and line counts but not the Halstead operator and operand counts the
 model uses, so a code-to-metrics endpoint was deliberately left out.
 Section~\ref{sec:conclusion} describes the planned way around this.
+
+% ===========================================================================
+\section{Reproducibility and DevOps}\label{sec:devops}
+
+Everything in this paper, from the dataset file to the running application, comes
+from one public repository, and automated checks guard each step between a code
+change and a release.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize,
+  box/.style={draw=muted, rounded corners=2pt, align=center, minimum height=9mm,
+    minimum width=27mm, inner sep=3pt},
+  svc/.style={box, draw=accent, fill=accentfill},
+  lab/.style={font=\scriptsize, text=inkmuted},
+  flow/.style={-{Stealth[length=2mm]}, draw=inkmuted}]
+  % delivery row
+  \node[box] (research) {Research\\[-1pt]\scriptsize data, model, results};
+  \node[box, right=9mm of research] (github) {GitHub\\[-1pt]\scriptsize branches, pull requests};
+  \node[box, right=9mm of github] (ci) {GitHub Actions\\[-1pt]\scriptsize CI, then E2E gate};
+  \node[box, right=9mm of ci] (pages) {GitHub Pages\\[-1pt]\scriptsize static research site};
+  \node[box, below=8mm of ci] (ghcr) {GHCR\\[-1pt]\scriptsize three images};
+  % host
+  \node[svc, below=17mm of ghcr] (ui) {\texttt{ui}\\[-1pt]\scriptsize nginx, Angular};
+  \node[svc, left=9mm of ui] (api) {\texttt{api}\\[-1pt]\scriptsize PHP, Apache};
+  \node[svc, left=9mm of api] (ml) {\texttt{ml}\\[-1pt]\scriptsize Flask, XGBoost};
+  \node[box, right=9mm of ui] (browser) {Browser};
+  \node[box, below=10mm of api] (ansible) {Ansible\\[-1pt]\scriptsize monitoring tools};
+  \draw[dashed, draw=muted, rounded corners=3pt]
+    ($(ml.north west)+(-3mm,6mm)$) rectangle ($(ui.south east)+(3mm,-3mm)$);
+  \node[lab, anchor=west] at ($(ml.north west)+(-2mm,3.2mm)$) {Docker Compose on one host: laptop, CI runner or AWS EC2};
+  \draw[flow] (research) -- (github);
+  \draw[flow] (github) -- (ci);
+  \draw[flow] (ci) -- (pages);
+  \draw[flow] (ci) -- (ghcr);
+  \draw[flow] (ghcr) -- node[lab, right, pos=0.3] {pull} (ui);
+  \draw[flow] (browser) -- node[lab, above] {80} (ui);
+  \draw[flow] (ui) -- (api);
+  \draw[flow] (api) -- (ml);
+  \draw[flow] (ansible) -- ($(ansible.north)+(0,7mm)$);
+\end{tikzpicture}
+\caption{From research artifact to running system. A change reaches GitHub Pages
+and the image registry only after the end-to-end gate passes on \texttt{main}.}
+\label{fig:architecture}
+\end{figure}
+
+\paragraph{Artifact availability.} The code is at
+\url{https://github.com/0xMudasir/smell-risk-cicd}; release \texttt{v2.0.0}
+matches this paper. The research dashboard is at
+\url{https://0xmudasir.github.io/smell-risk-cicd/}. The original dataset
+file~\cite{smellycodedata} is 618\,MB because it contains the Java source of every
+entity, which our pipeline never reads. The repository includes a 5.8\,MB copy
+without that column, permitted by the dataset's CC0 licence, with SHA-256
+checksums of both files. The two sources give identical preprocessed tables:
+107,554 rows, 9,918 smelly entities and 89 projects. The four libraries the saved
+model depends on (numpy 2.5.4, scikit-learn 1.9.1, xgboost 3.4.1,
+imbalanced-learn 0.14.2) are pinned to the same versions for training and serving,
+and every script uses seed 42.
+
+\paragraph{Build and test automation.} Three independent GitHub Actions workflows
+check each change (Table~\ref{tab:workflows}), so a failure points to the part
+that broke. The first two run only when their files change. Integration E2E runs
+on every pull request, and a branch rule requires it before a merge into
+\texttt{main}. It starts the three containers from a clean checkout and runs
+nine Playwright tests in a real browser and against the API. Two further
+workflows run only after Integration E2E succeeds on \texttt{main}: one publishes
+the dashboard to GitHub Pages, the other pushes the container images.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Test workflows and what makes each one fail.}\label{tab:workflows}
+\begin{tabularx}{\textwidth}{@{}l L L@{}}
+\toprule
+Workflow & Runs on & Fails when\\
+\midrule
+Backend CI & Changes to the PHP API, the model service or the ML sources & PHP syntax, PSR-12 style or one of 46 PHPUnit tests fails; one of 10 Python tests fails; the saved model does not load or predict\\
+Frontend CI & Changes to the dashboard & The GitHub Pages build or the Docker build does not compile\\
+Integration E2E & Every pull request and every push to \texttt{main} & A container does not become healthy; a prediction, validation error, history entry or CORS rule is wrong; the predict page does not show a result\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Containerisation.} Each service has its own multi-stage Dockerfile
+(Table~\ref{tab:images}). The first stage builds or downloads, and the second holds
+only what runs. One Docker Compose file starts all three in dependency order,
+each waiting for the health check of the one before. Only the web application and,
+for local testing, the API have a port on the host.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Container images. Sizes as reported by \texttt{docker images}.}\label{tab:images}
+\begin{tabularx}{\textwidth}{@{}l L L r@{}}
+\toprule
+Image & Build stage & Runtime stage & Size\\
+\midrule
+\texttt{ml} & Python 3.13, pinned wheels & Python 3.13 slim, gunicorn, unprivileged user & 812\,MB\\
+\texttt{api} & Composer 2, locked packages & PHP 8.4 with Apache & 726\,MB\\
+\texttt{ui} & Node 22, Angular build & nginx 1.30 & 242\,MB\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Cloud deployment.} After Integration E2E passes on \texttt{main}, a
+workflow pushes the three images to the GitHub Container Registry (GHCR), tagged
+with the commit and \texttt{latest}. The deployment target is one AWS EC2 instance
+(\texttt{t3.small}, 2\,GB of memory, Ubuntu~24.04 LTS). Scripts in
+\texttt{deploy/ec2} create it or reuse it, install Docker, start the stack from the
+registry images and run the smoke test. The security group opens port 22 to the
+operator's address only and port 80 to everyone. We tested the provisioning script
+against a simulated AWS API and the server set-up script in a clean Ubuntu~24.04
+container. At the time of this release the stack had not yet been deployed to a real
+instance.
+
+\paragraph{Configuration management.} An Ansible playbook installs six monitoring
+packages (procps, htop, sysstat, iproute2, curl, lsof) in all three containers,
+checks that each one is present and runs, and writes a version report per
+container. It connects through Docker, so no container needs an SSH server. A
+first task installs Python where it is missing, because Ansible modules need it.
+We ran the playbook twice: the second run reported \texttt{changed=0 failed=0} on every
+container, so it is idempotent.
+
+\paragraph{Reproducing the work.} With Git, Docker and Python 3.13 installed:
+\begin{enumerate}
+  \item \texttt{git clone https://github.com/0xMudasir/smell-risk-cicd.git}
+  \item \texttt{cd smell-risk-cicd \&\& git checkout v2.0.0}
+  \item \texttt{cp .env.example .env}
+  \item \texttt{docker compose up -d -{}-build -{}-wait}
+  \item \texttt{bash scripts/smoke.sh http://localhost:8080}
+  \item \texttt{bash scripts/ansible-idempotency.sh}
+  \item \texttt{pip install -r ml/requirements.txt}, then the pipeline scripts in
+  the order the README lists, starting with \texttt{python -m ml.src.audit}.
+\end{enumerate}
+Steps 3 to 6 give the running system, and step 7 regenerates the results.
+
+\paragraph{Limitations.} The application runs on one host, so an update interrupts
+it briefly. It is served over HTTP only, since a certificate needs a domain name.
+Packages that Ansible installs in a running container are lost when that container
+is recreated, so the update script runs the playbook again; building them into the
+images would be the durable alternative. SQLite suits one host with few writes and
+would have to be replaced before adding a second.
 
 % ===========================================================================
 \section{Discussion}\label{sec:discussion}
@@ -973,11 +1092,11 @@ nine issues, each fixed in our pipeline:
 % ===========================================================================
 \section{Threats to validity}\label{sec:threats}
 
-\paragraph{Construct validity.} The smell labels come from SmellyCode++, whose
-exact labelling rule we could not confirm. If labels were derived from metric
-thresholds, the model partly rediscovers them. The size ablation (ROC-AUC 0.835
-to 0.816) suggests the signal is not purely size, but an ablation on the
-confirmed rule-defining metrics would be stronger. SHAP explains the model's
+\paragraph{Construct validity.} The smell labels in SmellyCode++ were merged from
+earlier studies and not validated again. Where a tool assigned a label from metric
+thresholds, the model partly rediscovers that rule. The size ablation (ROC-AUC
+0.835 to 0.816) suggests the signal is not purely size, but an ablation on the
+metrics each source study used would be stronger. SHAP explains the model's
 behaviour, not the cause of a smell.
 
 \paragraph{Internal validity.} SVM, MLP and KNN were trained on capped
@@ -1010,6 +1129,10 @@ thresholds at similar recall, attaches a reason to every flag, and states the
 review cost of each operating point. Its weak spot is the blocking tier, whose
 precision drops on unseen projects.
 
+The work is also reproducible as a system. A fresh clone contains the dataset, the
+trained model and the three services, and the same end-to-end test that guards the
+main branch can be run on a laptop.
+
 Next steps, in order:
 \begin{enumerate}
   \item \textbf{Metric parity for CI.} Either find a Java analyser that reproduces
@@ -1028,117 +1151,89 @@ Next steps, in order:
   new labels, retrain on a schedule, and evaluate the gate on live pull requests.
 \end{enumerate}
 
+\section*{Data availability}
+The code, the trained model and the dataset file used here are at
+\url{https://github.com/0xMudasir/smell-risk-cicd}. The original SmellyCode++
+dataset is on Figshare~\cite{smellycodedata}.
+
 % ===========================================================================
-\begin{thebibliography}{99}\small
+\begin{thebibliography}{99}
 
 \bibitem{diouf2026}
-M.~Diouf, E.~Toe, M.~Grichi, H.~Nakouri and F.~Jaafar, ``Predicting software
-security bugs using machine learning and quality metrics: An empirical study,''
-\emph{Computers, Materials \& Continua}, vol.~87, no.~3, 2026,
-doi:~\href{https://doi.org/10.32604/cmc.2026.077139}{10.32604/cmc.2026.077139}.
-
-\bibitem{lundberg2017}
-S.~M. Lundberg and S.-I. Lee, ``A unified approach to interpreting model
-predictions,'' in \emph{Advances in Neural Information Processing Systems 30
-(NeurIPS)}, 2017, pp.~4765--4774.
-
-\bibitem{lundberg2020}
-S.~M. Lundberg \emph{et al.}, ``From local explanations to global understanding
-with explainable AI for trees,'' \emph{Nature Machine Intelligence}, vol.~2,
-pp.~56--67, 2020.
-
-\bibitem{chen2016}
-T.~Chen and C.~Guestrin, ``XGBoost: A scalable tree boosting system,'' in
-\emph{Proc.\ 22nd ACM SIGKDD Int.\ Conf.\ Knowledge Discovery and Data Mining},
-2016, pp.~785--794.
-
-\bibitem{chawla2002}
-N.~V. Chawla, K.~W. Bowyer, L.~O. Hall and W.~P. Kegelmeyer, ``SMOTE: Synthetic
-minority over-sampling technique,'' \emph{Journal of Artificial Intelligence
-Research}, vol.~16, pp.~321--357, 2002.
+M.~Diouf, E.~Toe, M.~Grichi, H.~Nakouri, F.~Jaafar, Predicting software security
+bugs using machine learning and quality metrics: An empirical study, Computers,
+Materials \& Continua 87~(3) (2026). \doi{10.32604/cmc.2026.077139}.
 
 \bibitem{smellycode}
-[Authors to confirm], ``SmellyCode++: Multi-label dataset for code smell
-detection,'' \emph{Scientific Data}, 2025.
-\url{https://pmc.ncbi.nlm.nih.gov/articles/PMC12255726/}
+N.~Alomari, A.~Alazba, H.~Aljamaan, M.~Alshayeb, SmellyCode++: Multi-label dataset
+for code smell detection, Scientific Data 12 (2025) 1207.
+\doi{10.1038/s41597-025-05465-z}.
 
-\bibitem{fontana2016}
-F.~Arcelli Fontana, M.~V. M\"{a}ntyl\"{a}, M.~Zanoni and A.~Marino, ``Comparing
-and experimenting machine learning techniques for code smell detection,''
-\emph{Empirical Software Engineering}, vol.~21, no.~3, pp.~1143--1191, 2016.
+\bibitem{lundberg2017}
+S.~M. Lundberg, S.-I. Lee, A unified approach to interpreting model predictions,
+in: Advances in Neural Information Processing Systems, Vol.~30, 2017,
+pp. 4765--4774.
 
-\bibitem{dinucci2018}
-D.~Di~Nucci, F.~Palomba, D.~A. Tamburri, A.~Serebrenik and A.~De~Lucia,
-``Detecting code smells using machine learning techniques: Are we there yet?,''
-in \emph{Proc.\ IEEE 25th Int.\ Conf.\ Software Analysis, Evolution and
-Reengineering (SANER)}, 2018, pp.~612--621.
+\bibitem{lundberg2020}
+S.~M. Lundberg, et al., From local explanations to global understanding with
+explainable AI for trees, Nature Machine Intelligence 2 (2020) 56--67.
 
 \bibitem{halstead1977}
-M.~H. Halstead, \emph{Elements of Software Science}. New York: Elsevier
-North-Holland, 1977.
+M.~H. Halstead, Elements of Software Science, Elsevier North-Holland, New York,
+1977.
 
 \bibitem{mccabe1976}
-T.~J. McCabe, ``A complexity measure,'' \emph{IEEE Transactions on Software
-Engineering}, vol.~SE-2, no.~4, pp.~308--320, 1976.
+T.~J. McCabe, A complexity measure, IEEE Transactions on Software Engineering
+SE-2~(4) (1976) 308--320.
 
 \bibitem{demsar2006}
-J.~Dem\v{s}ar, ``Statistical comparisons of classifiers over multiple data
-sets,'' \emph{Journal of Machine Learning Research}, vol.~7, pp.~1--30, 2006.
+J.~Dem\v{s}ar, Statistical comparisons of classifiers over multiple data sets,
+Journal of Machine Learning Research 7 (2006) 1--30.
 
-\bibitem{wilcoxon1945}
-F.~Wilcoxon, ``Individual comparisons by ranking methods,'' \emph{Biometrics
-Bulletin}, vol.~1, no.~6, pp.~80--83, 1945.
+\bibitem{fontana2016}
+F.~Arcelli Fontana, M.~V. M\"{a}ntyl\"{a}, M.~Zanoni, A.~Marino, Comparing and
+experimenting machine learning techniques for code smell detection, Empirical
+Software Engineering 21~(3) (2016) 1143--1191.
 
-\bibitem{mann1947}
-H.~B. Mann and D.~R. Whitney, ``On a test of whether one of two random variables
-is stochastically larger than the other,'' \emph{Annals of Mathematical
-Statistics}, vol.~18, no.~1, pp.~50--60, 1947.
+\bibitem{dinucci2018}
+D.~Di~Nucci, F.~Palomba, D.~A. Tamburri, A.~Serebrenik, A.~De~Lucia, Detecting
+code smells using machine learning techniques: Are we there yet?, in: 2018 IEEE
+25th International Conference on Software Analysis, Evolution and Reengineering
+(SANER), 2018, pp. 612--621.
 
-\bibitem{holm1979}
-S.~Holm, ``A simple sequentially rejective multiple test procedure,''
-\emph{Scandinavian Journal of Statistics}, vol.~6, no.~2, pp.~65--70, 1979.
+\bibitem{chen2016}
+T.~Chen, C.~Guestrin, XGBoost: A scalable tree boosting system, in: Proceedings of
+the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data
+Mining, 2016, pp. 785--794.
 
-\bibitem{youden1950}
-W.~J. Youden, ``Index for rating diagnostic tests,'' \emph{Cancer}, vol.~3,
-no.~1, pp.~32--35, 1950.
+\bibitem{chawla2002}
+N.~V. Chawla, K.~W. Bowyer, L.~O. Hall, W.~P. Kegelmeyer, SMOTE: Synthetic
+minority over-sampling technique, Journal of Artificial Intelligence Research 16
+(2002) 321--357.
 
 \bibitem{kursa2010}
-M.~B. Kursa and W.~R. Rudnicki, ``Feature selection with the Boruta package,''
-\emph{Journal of Statistical Software}, vol.~36, no.~11, pp.~1--13, 2010.
+M.~B. Kursa, W.~R. Rudnicki, Feature selection with the Boruta package, Journal of
+Statistical Software 36~(11) (2010) 1--13.
+
+\bibitem{mann1947}
+H.~B. Mann, D.~R. Whitney, On a test of whether one of two random variables is
+stochastically larger than the other, Annals of Mathematical Statistics 18~(1)
+(1947) 50--60.
+
+\bibitem{holm1979}
+S.~Holm, A simple sequentially rejective multiple test procedure, Scandinavian
+Journal of Statistics 6~(2) (1979) 65--70.
+
+\bibitem{youden1950}
+W.~J. Youden, Index for rating diagnostic tests, Cancer 3~(1) (1950) 32--35.
+
+\bibitem{wilcoxon1945}
+F.~Wilcoxon, Individual comparisons by ranking methods, Biometrics Bulletin 1~(6)
+(1945) 80--83.
+
+\bibitem{smellycodedata}
+SmellyCode++ [dataset], Figshare, 2025. \doi{10.6084/m9.figshare.28519385.v1}.
 
 \end{thebibliography}
-
-% ===========================================================================
-\ifdraftnotes
-\section*{Draft notes (remove before submission)}
-Nine items to settle before this draft is submitted. Set
-\texttt{\textbackslash draftnotesfalse} in the preamble to hide this section.
-\begin{itemize}
-  \item Commit and push \texttt{ml/src/gate\_eval.py},
-  \texttt{ml/artifacts/gate\_eval.json} and the Docker files, so every number in
-  Sections~\ref{sec:gate-results} to~\ref{sec:discussion} is reproducible from the
-  public repository.
-  \item Confirm the SmellyCode++ author list for reference~\cite{smellycode}, and
-  its labelling rule if it can be found (Section~\ref{sec:threats}).
-  \item Check references \cite{lundberg2017}--\cite{chawla2002} and
-  \cite{fontana2016}--\cite{kursa2010} against their sources: volume, issue and
-  page numbers were written from memory.
-  \item Extend related work with a literature search: CI quality gates,
-  explanations for defect prediction, and machine-learning smell detection after
-  2018. The quality-gate paragraph in Section~\ref{sec:background} has no citation
-  yet.
-  \item Decide whether to apply the learned cut-offs (0.282 and 0.812) to the API
-  before submission. If so, update Sections~\ref{sec:discussion}
-  and~\ref{sec:conclusion}.
-  \item Keep the claims scoped: the gate is evaluated offline, and its CI job is
-  future work.
-  \item Decide whether to add repeated cross-validation for significance at 0.05.
-  It changes the CV strategy, so agree it first.
-  \item Consider adding the repository's figures (correlation heatmap, RQ1 rank
-  matrix). Regenerate the SHAP summary for the deployed model first: the current
-  one comes from a stand-in model.
-  \item Choose the venue or report template and its page limit, then convert.
-\end{itemize}
-\fi
 
 \end{document}
