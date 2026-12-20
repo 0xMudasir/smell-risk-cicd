@@ -10,7 +10,7 @@ Resume rule: read this file first, then continue from the first phase that is no
 | C3 Angular to PHP | done | #5 |
 | C4 Docker + Compose | done | #6 |
 | C5 Decoupled CI + E2E | done | #7 |
-| C6 Images + EC2 | todo | |
+| C6 Images + EC2 | files done (#10), **EC2 deployment waits for AWS access** | #10 |
 | C7 Ansible | todo | |
 | C8 Paper + final docs | todo | |
 
@@ -108,3 +108,17 @@ Gap table at the start of the capstone:
 - **Evidence:** `C5_ci_runs.txt`, `C5_failure_demo.txt`.
 - **Why (viva):** Split workflows tell you which part broke without reading logs. The end-to-end test is the one
   required check, because it always runs and proves that the parts work together.
+
+### C6 Images on GHCR and AWS EC2
+
+- **Done:** workflow that publishes the three images, EC2 scripts and runbook, both scripts tested without AWS.
+- **Not done:** no EC2 instance exists. This machine has no AWS CLI and no credentials.
+- **Files:** `.github/workflows/publish-images.yml`, `deploy/ec2/`.
+- **Key output:** against the simulator, `provision.sh` creates the resources once, reuses them, replaces an old SSH
+  address and restarts a stopped instance. `bootstrap.sh` runs twice without errors on Ubuntu 24.04.
+- **Evidence:** `C6_scripts_simulated.txt`, `C6_ghcr_images.txt`.
+- **Why (viva):** CI builds each image once and the server only pulls it, so the server runs what was tested. Only SSH
+  from one address and HTTP are open, because nginx forwards the API calls.
+- **To resume:** when `aws sts get-caller-identity` works, run `provision.sh`, then `deploy.sh <public-dns>`, then
+  `scripts/ansible-idempotency.sh` on the server. Save the C6 evidence files that `CAPSTONE.md` lists. Update the README,
+  the evidence map and the paper's cloud paragraph.

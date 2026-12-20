@@ -139,6 +139,11 @@ cd frontend && npm start          # http://localhost:4200
 
 The research pages work with no API. The Predict page calls the PHP API on port 8000.
 
+## Deploy to AWS EC2
+
+The same Compose stack runs on one `t3.small` with the images from GHCR. Two scripts create the server and start the
+app. See `deploy/ec2/README.md` for both the automated and the manual steps.
+
 ## Single-image demo
 
 An older, smaller setup: one image with the Flask API and the dashboard, without the
@@ -202,6 +207,7 @@ the Angular build.
 | **Frontend CI** | changes in `frontend/` | the `production` and `docker` Angular builds |
 | **Integration E2E** | every push and pull request to `main` | starts the full Compose stack and runs the Playwright tests in `e2e/` against it |
 | **Deploy to GitHub Pages** | a successful Integration E2E run on `main` | builds with `--base-href "/<repo>/"` and publishes the site |
+| **Publish images** | a successful Integration E2E run on `main` | pushes the three images to GHCR as `sha-<commit>` and `latest` |
 
 A pull request can only be merged into `main` after **Integration E2E** has passed. To run the same tests locally:
 
