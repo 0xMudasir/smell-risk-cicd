@@ -1,0 +1,8 @@
+# Debian packages installed in every container.
+monitoring_packages:
+  - procps    # ps, top, free
+  - htop      # interactive process viewer
+  - sysstat   # iostat, mpstat, pidstat
+  - iproute2  # ss, ip
+  - curl      # HTTP requests from inside a container
+  - lsof      # open files and ports

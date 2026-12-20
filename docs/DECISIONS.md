@@ -480,3 +480,29 @@ One entry per non-trivial decision: *decision, alternatives, reason, effect*
 - **Alternatives:** Leave them untested until credentials exist.
 - **Reason:** No AWS credentials are configured on this machine, and mistakes are cheaper to find before real resources exist.
 - **Effect:** The logic is checked: create, reuse, replace the SSH address, restart a stopped instance. A simulator does not prove that a real deployment works, so C6 stays open until one has run (`C6_scripts_simulated.txt`).
+
+## Phase C7 - Ansible on the containers
+
+### C7.1 Connect through Docker, not SSH
+- **Decision:** The inventory uses the `community.docker.docker` connection.
+- **Alternatives:** Run an SSH server in each container.
+- **Reason:** SSH would add a second process, a key and an open port to every image, only for maintenance.
+- **Effect:** The playbook has to run on a machine that can reach the Docker engine: the laptop, or the EC2 host itself.
+
+### C7.2 A raw task installs Python first
+- **Decision:** The first task uses `raw`, which only needs a shell, to install `python3` and `python3-apt` where they are missing. Facts are gathered after it.
+- **Alternatives:** Add Python to the nginx and PHP images.
+- **Reason:** Ansible modules are Python programs, and those two images have no Python. The `ml` image has its own Python, but without the Debian `apt` bindings that the `apt` module needs.
+- **Effect:** The task reports "changed" only when it installs something, so the second run stays clean.
+
+### C7.3 Packages installed at run time do not last
+- **Decision:** Accept that they disappear when a container is recreated. `deploy/ec2/update.sh` runs the playbook after every update.
+- **Alternatives:** Put the six packages into the Dockerfiles.
+- **Reason:** The capstone asks for configuration management on running containers. Baking them in would be the durable choice for production.
+- **Effect:** After `docker compose up` recreates a container, its tools are missing until the playbook runs again.
+
+### C7.4 Ansible runs in a container on Windows
+- **Decision:** `scripts/ansible-idempotency.sh` uses an installed Ansible if there is one, and otherwise builds a small image (`ansible/Dockerfile`) and runs it with the Docker socket mounted.
+- **Alternatives:** Install Ansible in WSL.
+- **Reason:** Ansible does not run on Windows, and WSL here needs a sudo password. `CAPSTONE.md` C7 allows the container.
+- **Effect:** The same command works on Windows, Linux and EC2.
