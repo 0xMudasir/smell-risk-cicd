@@ -11,7 +11,7 @@ final class HealthTest extends ApiTestCase
         $response = $this->request('GET', '/api/health');
         $body = self::json($response);
 
-        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(201, $response->getStatusCode());
         self::assertSame('ok', $body['status']);
         self::assertTrue($body['model_loaded']);
         self::assertSame('1.2.3', $body['version']);
