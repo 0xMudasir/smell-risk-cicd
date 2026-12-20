@@ -5,11 +5,12 @@
 [![Integration E2E](https://github.com/0xMudasir/smell-risk-cicd/actions/workflows/integration-e2e.yml/badge.svg?branch=main)](https://github.com/0xMudasir/smell-risk-cicd/actions/workflows/integration-e2e.yml)
 [![Deploy](https://github.com/0xMudasir/smell-risk-cicd/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/0xMudasir/smell-risk-cicd/actions/workflows/deploy.yml)
 
-Replicating the **method** of Diouf et al. (2026), *Predicting Software Security
-Bugs Using Machine Learning and Quality Metrics* (CMC 87(3), DOI
-10.32604/cmc.2026.077139), on a multi-label **code-smell** dataset, and carrying
-it through a full lab workflow: VS Code -> GitHub -> GitHub Actions CI -> CD to
-GitHub Pages -> an Angular frontend talking to a Flask ML API.
+This project replicates the **method** of Diouf et al. (2026), *Predicting Software Security Bugs Using Machine
+Learning and Quality Metrics* (CMC 87(3), DOI 10.32604/cmc.2026.077139), on a multi-label **code-smell** dataset. It
+then adds an explainable quality gate and runs the result as a tested, containerised web application.
+
+**[Paper (PDF)](docs/paper/paper.pdf)** · **[Live dashboard](https://0xmudasir.github.io/smell-risk-cicd/)** ·
+**[Capstone evidence](docs/CAPSTONE_EVIDENCE.md)** · **[Report](docs/REPORT.md)** · **[Decisions](docs/DECISIONS.md)**
 
 > Different target. The paper predicts security bugs; we predict code smells. We
 > replicate the methodology and compare **patterns** (do the same metric families
@@ -19,9 +20,11 @@ Owner: Mudasir Ali (BSSE-F23-A, Air University).
 
 ## Status
 
-**Live site:** https://0xmudasir.github.io/smell-risk-cicd/ (deployed by CD; the
-top-bar build tag shows the commit SHA + Actions run number). The Predict page
-needs a local API (`docker compose up -d`); other pages work from static JSON.
+**Live dashboard:** https://0xmudasir.github.io/smell-risk-cicd/. The build tag in the top bar shows the commit and the
+run number. The Predict page needs the application running on your own machine (`docker compose up -d`); the other
+pages work without it.
+
+**EC2 deployment:** scripted and tested against a simulator, not yet live. See `deploy/ec2/README.md`.
 
 Built in phases: P0 to P12 (`CLAUDE.md` Section 5), then the capstone phases C0 to C8
 (`CAPSTONE.md`, progress in `docs/CAPSTONE_PROGRESS.md`).
@@ -35,37 +38,37 @@ are weak classifiers (F1 ~0.3) (`ml/reports/rq2_summary.md`).
 RQ3: XGBoost wins (ROC-AUC 0.835, Nemenyi rank 1.0), tree ensembles dominate -
 same pattern as the paper (`ml/reports/rq3_summary.md`). Model saved to `backend/model/`.
 
-| Phase | Goal | State |
-|---|---|---|
-| P0 | Scaffold + git | done |
-| P1 | Dataset audit | done |
-| P2 | Preprocess + CV | done |
-| P3 | RQ1 feature importance | done |
-| P4 | RQ2 statistics + thresholds | done |
-| P5 | RQ3 models + final model | done |
-| P6 | Paper review + export | done |
-| P7 | Flask API | done |
-| P8 | Angular UI | done |
-| P9 | CI/CD + Pages | done (live) |
-| P10 | Docs + demo | done |
+| Capstone step | Result |
+|---|---|
+| 1 Baseline and novel model | Replication (RQ1 to RQ3) and an explainable quality gate (N1 to N4) |
+| 2 Frontend and PHP backend | Angular dashboard, PHP API, Flask model service |
+| 3 Repository and dataset | Public 5.8 MB dataset file with checksums, one branch per phase |
+| 4 Decoupled CI | Backend CI, Frontend CI and a required end-to-end test |
+| 5 Docker and Compose | Three images, one command to start |
+| 6 AWS EC2 | Images on GHCR and deployment scripts ready; waiting for AWS credentials |
+| 7 Ansible | Monitoring tools in all three containers; second run changes nothing |
+| 8 Paper | `docs/paper/paper.pdf`, in the Elsevier format |
 
 ## Layout
 
 ```
-ml/        reproducible ML pipeline (src scripts, config, artifacts, reports)
-backend/   Flask ML service (internal)
+ml/        ML pipeline: scripts, config, artifacts, reports
+backend/   Flask model service (internal)
 php-api/   public REST API (PHP)
-frontend/  Angular dashboard (set up in Phase 8)
-docs/      DECISIONS.md, PAPER_REVIEW.md, REPORT.md
-data/      public dataset file, checksums, and data/README.md (raw CSV is gitignored)
+frontend/  Angular dashboard
 e2e/       Playwright tests for the running stack
+ansible/   playbook that installs monitoring tools in the containers
+deploy/    AWS EC2 scripts and runbook
+scripts/   smoke tests, CORS check, Ansible idempotency check
+data/      public dataset file and checksums (the raw CSV is gitignored)
+docs/      paper, report, decisions, evidence
 .github/   CI and CD workflows
 ```
 
 ## Setup
 
 Prerequisites: **Python 3.12+** (dev used 3.13; the stack needs ≥3.12) and
-**Node 20+**.
+**Node 22**.
 
 ```powershell
 # 1. Python env for the ML pipeline + API
@@ -92,6 +95,7 @@ python -m ml.src.rq1_importance   # RQ1
 python -m ml.src.rq2_statistics   # RQ2
 python -m ml.src.rq3_models       # RQ3 (heaviest; several minutes)
 python -m ml.src.train_final      # save backend/model/*
+python -m ml.src.gate_eval        # explainable quality gate (N1 to N4)
 python -m ml.src.export_artifacts # copy JSON to frontend + verify model
 ```
 
@@ -144,6 +148,15 @@ The research pages work with no API. The Predict page calls the PHP API on port 
 The same Compose stack runs on one `t3.small` with the images from GHCR. Two scripts create the server and start the
 app. See `deploy/ec2/README.md` for both the automated and the manual steps.
 
+## Monitoring tools with Ansible
+
+The playbook in `ansible/` installs procps, htop, sysstat, iproute2, curl and lsof in the three running containers and
+writes a version report for each. This script runs it twice and fails if the second run changes anything:
+
+```bash
+bash scripts/ansible-idempotency.sh    # Git Bash, WSL or Linux; uses a container if Ansible is not installed
+```
+
 ## Single-image demo
 
 An older, smaller setup: one image with the Flask API and the dashboard, without the
@@ -175,7 +188,7 @@ It uses port 5000. Stop any local `python backend/app.py` first.
   `type(scope): summary`.
 - Work reaches `main` through a pull request, merged with a merge commit so the
   branch history stays visible.
-- `main` is protected: the Integration E2E check has to pass first (set up in C5).
+- `main` is protected: the Integration E2E check has to pass first.
 
 ## 5-minute demo script
 
@@ -207,6 +220,7 @@ the Angular build.
 | **Frontend CI** | changes in `frontend/` | the `production` and `docker` Angular builds |
 | **Integration E2E** | every push and pull request to `main` | starts the full Compose stack and runs the Playwright tests in `e2e/` against it |
 | **Deploy to GitHub Pages** | a successful Integration E2E run on `main` | builds with `--base-href "/<repo>/"` and publishes the site |
+| **Paper** | changes in `docs/paper/` | compiles the paper; fails on LaTeX errors and undefined references |
 | **Publish images** | a successful Integration E2E run on `main` | pushes the three images to GHCR as `sha-<commit>` and `latest` |
 
 A pull request can only be merged into `main` after **Integration E2E** has passed. To run the same tests locally:

@@ -146,7 +146,21 @@ folds, adding PR-AUC and mean ± std, and applying a Holm correction.
 - **Backend for the Pages site:** GitHub Pages serves static files only, so the Predict page there calls the PHP API
   on `http://localhost:8000` and shows an offline state when it is not running.
 
-## 9. Conclusions
+## 9. From lab project to running system
+
+The capstone phases turned the dashboard into three services. Evidence for each step is in
+`docs/CAPSTONE_EVIDENCE.md`.
+
+- **Services:** nginx serves the Angular app and forwards `/api` to a PHP 8.4 API (Slim 4). The PHP API validates input,
+  stores a history in SQLite, and calls the Flask model service, which has no public port.
+- **Containers:** one multi-stage image per service (ml 812 MB, api 726 MB, ui 242 MB), started in health order by
+  Docker Compose.
+- **Images and cloud:** images go to GHCR after the end-to-end test passes on `main`. The EC2 scripts are written and
+  tested against a simulator. The real deployment still needs AWS credentials.
+- **Ansible:** the playbook installs six monitoring packages in all three containers. Its second run reports
+  `changed=0` on each.
+
+## 10. Conclusions
 
 Applying the paper's method to a different target and a different metric toolkit,
 the **patterns replicate**: size and cyclomatic complexity dominate importance, a
@@ -154,5 +168,4 @@ multiplicative "amplification" (3×+) separates smelly from clean, and tree
 ensembles — XGBoost first — win. The absolute scores are lower and more honest
 (grouped CV, PR-AUC, validated thresholds), and several of the paper's reporting
 problems do not survive re-computation. The whole result is reproducible from the
-raw dataset with one command per phase and is served through a complete
-VS Code → GitHub → CI → CD → Pages + API pipeline.
+raw dataset with one command per phase and is served by a tested, containerised application.
