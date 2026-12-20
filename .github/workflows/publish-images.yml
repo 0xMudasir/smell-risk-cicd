@@ -38,11 +38,18 @@ jobs:
           export IMAGE_TAG="sha-${HEAD_SHA::7}"
           echo "IMAGE_TAG=$IMAGE_TAG" >> "$GITHUB_ENV"
           docker compose build
+      # One at a time and smallest first, so the log shows which image the registry refuses.
       - name: Push the commit tag and latest
         run: |
-          docker compose push
-          for image in $(docker compose config --images); do
+          failed=0
+          for service in ui api ml; do
+            image="$(docker compose config --images | grep "smell-risk-$service:")"
             docker tag "$image" "${image%:*}:latest"
-            docker push "${image%:*}:latest"
-            echo "- \`$image\`" >> "$GITHUB_STEP_SUMMARY"
+            if docker push "$image" && docker push "${image%:*}:latest"; then
+              echo "- \`$image\` pushed" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- \`$image\` **failed**" >> "$GITHUB_STEP_SUMMARY"
+              failed=1
+            fi
           done
+          exit "$failed"
