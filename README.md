@@ -16,7 +16,7 @@ Owner: Mudasir Ali (BSSE-F23-A, Air University).
 
 **Live site:** https://0xmudasir.github.io/smell-risk-cicd/ (deployed by CD; the
 top-bar build tag shows the commit SHA + Actions run number). The Predict page
-needs a local API (`python backend/app.py`); other pages work from static JSON.
+needs a local API (`docker compose up -d`); other pages work from static JSON.
 
 Built in phases: P0 to P12 (`CLAUDE.md` Section 5), then the capstone phases C0 to C8
 (`CAPSTONE.md`, progress in `docs/CAPSTONE_PROGRESS.md`).
@@ -48,7 +48,8 @@ same pattern as the paper (`ml/reports/rq3_summary.md`). Model saved to `backend
 
 ```
 ml/        reproducible ML pipeline (src scripts, config, artifacts, reports)
-backend/   Flask prediction API
+backend/   Flask ML service (internal)
+php-api/   public REST API (PHP)
 frontend/  Angular dashboard (set up in Phase 8)
 docs/      DECISIONS.md, PAPER_REVIEW.md, REPORT.md
 data/      public dataset file, checksums, and data/README.md (raw CSV is gitignored)
@@ -88,23 +89,54 @@ python -m ml.src.train_final      # save backend/model/*
 python -m ml.src.export_artifacts # copy JSON to frontend + verify model
 ```
 
-## Run locally
+## Run with Docker Compose
+
+This is the main way to run the full application. Only Docker is needed.
 
 ```powershell
-# API (terminal 1)
-python backend/app.py             # http://localhost:5000
-python -m pytest backend/tests -q # 10 tests
+Copy-Item .env.example .env
+docker compose up -d --build --wait    # dashboard at http://localhost:8080
+.\scripts\smoke.ps1                    # checks the app, the API, the model and the history
+docker compose down                    # stops it; add -v to delete the prediction history too
+```
 
-# Frontend (terminal 2)
+```mermaid
+flowchart LR
+  browser([Browser]) -- "8080 (80 on EC2)" --> ui
+  subgraph compose [Docker Compose]
+    ui["<b>ui</b><br>nginx + Angular"] -- "/api/*" --> api["<b>api</b><br>PHP 8.4 + Apache"]
+    api -- "HTTP, internal" --> ml["<b>ml</b><br>Flask + gunicorn, XGBoost"]
+    api --- db[("SQLite volume<br>prediction history")]
+  end
+```
+
+| Service | Folder | Port on the host |
+|---|---|---|
+| `ui` | `frontend/` | `UI_PORT`, default 8080 |
+| `api` | `php-api/` | `API_PORT`, default 8000, for local testing |
+| `ml` | `backend/` | none |
+
+Settings are in `.env`. Each line of `.env.example` explains one.
+
+## Run locally without Compose
+
+```powershell
+# ML service (terminal 1)
+python backend/app.py             # http://localhost:5000
+python -m pytest backend/tests -q
+
+# PHP API (terminal 2): http://localhost:8000, see php-api/README.md
+
+# Frontend (terminal 3)
 cd frontend && npm start          # http://localhost:4200
 ```
 
-The research pages work with no API; the Predict page calls the local API.
+The research pages work with no API. The Predict page calls the PHP API on port 8000.
 
-## Run with Docker
+## Single-image demo
 
-One image holds both the Flask API and the built Angular dashboard. Only Docker
-Desktop is needed: no Python, Node or dataset on the machine.
+An older, smaller setup: one image with the Flask API and the dashboard, without the
+PHP API or the prediction history. Use Docker Compose above for the full application.
 
 ```powershell
 .\docker-run.ps1            # build the image, then create and start the container
@@ -122,8 +154,7 @@ docker build -t smell-risk-dashboard .
 docker run -d --name smell-risk-dashboard -p 5000:5000 smell-risk-dashboard
 ```
 
-Port 5000 is fixed because the production build calls the API at
-`http://localhost:5000`. Stop any local `python backend/app.py` first.
+It uses port 5000. Stop any local `python backend/app.py` first.
 
 ## Branching and commits
 
@@ -146,7 +177,7 @@ Port 5000 is fixed because the production build calls the API at
 4. **Thresholds** — the signature ruler; note the "3× rule" (smelly medians 3.6–11×)
    and that single-metric thresholds score only ~0.3 F1 (the paper never checked).
 5. **Models** — XGBoost tops the leaderboard and the Nemenyi ranks; tree ensembles win.
-6. **Predict** — start `python backend/app.py`; the API pill flips to online. Load
+6. **Predict** — start `docker compose up -d`; the API pill flips to online. Load
    the smelly example, Run prediction → high risk with threshold rulers lit.
 7. **CD proof** — bump a visible label, commit, push; CI runs, CD deploys, the live
    build tag changes.
@@ -176,5 +207,5 @@ git push -u origin main
 
 CI runs on push; on green, CD deploys and the top-bar build tag shows the new SHA
 and run number on the live site (this is how the demo proves CD worked). The live
-Predict page calls a local Flask API (`python backend/app.py`); elsewhere it shows
+Predict page calls the local PHP API (`docker compose up -d`); elsewhere it shows
 the offline state.

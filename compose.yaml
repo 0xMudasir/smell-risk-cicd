@@ -1,0 +1,60 @@
+# The full application. Start it with: docker compose up -d --build
+# Settings come from .env (copy .env.example); every value has a default here too.
+name: smell-risk
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  # Python ML service. Internal: no port on the host.
+  ml:
+    <<: *service
+    container_name: smell-ml
+    build:
+      context: backend
+      labels: &labels
+        org.opencontainers.image.source: https://github.com/0xMudasir/smell-risk-cicd
+    image: ghcr.io/${GHCR_OWNER:-0xmudasir}/smell-risk-ml:${IMAGE_TAG:-latest}
+    expose: ["5000"]
+
+  # Public REST API.
+  api:
+    <<: *service
+    container_name: smell-api
+    build:
+      context: php-api
+      labels: *labels
+    image: ghcr.io/${GHCR_OWNER:-0xmudasir}/smell-risk-api:${IMAGE_TAG:-latest}
+    ports: ["${API_PORT:-8000}:80"]
+    environment:
+      ML_SERVICE_URL: ${ML_SERVICE_URL:-http://ml:5000}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:4200,https://0xmudasir.github.io}
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      HISTORY_DB_PATH: ${HISTORY_DB_PATH:-/data/history.sqlite}
+      ML_TIMEOUT_SECONDS: ${ML_TIMEOUT_SECONDS:-5}
+    volumes: ["api-data:/data"]
+    depends_on:
+      ml: { condition: service_healthy }
+
+  # Web app. nginx serves the Angular build and proxies /api to the PHP API.
+  ui:
+    <<: *service
+    container_name: smell-ui
+    build:
+      context: frontend
+      args:
+        BUILD_SHA: ${BUILD_SHA:-local}
+        BUILD_RUN: ${BUILD_RUN:-0}
+        BUILD_TIME: ${BUILD_TIME:-}
+      labels: *labels
+    image: ghcr.io/${GHCR_OWNER:-0xmudasir}/smell-risk-ui:${IMAGE_TAG:-latest}
+    ports: ["${UI_PORT:-8080}:80"]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  api-data:

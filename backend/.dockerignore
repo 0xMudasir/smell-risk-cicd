@@ -1,0 +1,6 @@
+*
+!requirements.txt
+!app.py
+!predictor.py
+!model/
+model/.gitkeep
