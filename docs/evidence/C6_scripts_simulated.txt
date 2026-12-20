@@ -1,0 +1,62 @@
+EC2 scripts tested WITHOUT AWS, 2026-12-20. Nothing below is a real AWS resource.
+
+=== provision.sh against the moto AWS simulator, three times ===
+(The simulator has no Ubuntu image lookup, so that one answer was replaced.)
+## first run
+Region ap-south-1
+Key pair: created smell-risk-ec2
+Security group: created sg-b70fc7492772b8504
+SSH: allowed from this machine
+Instance: created i-a6364a39ce595407f (t3.small, Ubuntu 24.04, 20 GB gp3)
+Waiting until the instance is ready (a few minutes after a first start)...
+ec2-54-214-231-83.ap-south-1.compute.amazonaws.com
+## second run
+Region ap-south-1
+Key pair: reusing smell-risk-ec2
+Security group: reusing sg-b70fc7492772b8504
+Instance: reusing i-a6364a39ce595407f
+Waiting until the instance is ready (a few minutes after a first start)...
+ec2-54-214-231-83.ap-south-1.compute.amazonaws.com
+## third run: old SSH address, stopped instance
+Region ap-south-1
+Key pair: reusing smell-risk-ec2
+Security group: reusing sg-b70fc7492772b8504
+SSH: removed an old address
+SSH: allowed from this machine
+Instance: reusing i-a6364a39ce595407f
+Instance: started it again
+Waiting until the instance is ready (a few minutes after a first start)...
+ec2-54-214-111-209.ap-south-1.compute.amazonaws.com
+[[80,80,["0.0.0.0/0"],["::/0"]],[22,22,["MY_IP/32"],[]]]
+[["t3.small","running",[{"Key":"Project","Value":"smell-risk-capstone"},{"Key":"Name","Value":"smell-risk"}]]]
+400 /root/.ssh/smell-risk-ec2.pem
+
+=== bootstrap.sh in a clean ubuntu:24.04 container, twice ===
+(systemctl was replaced by a stub, because a container has no systemd.)
+--- Versions
+Ubuntu 24.04.5 LTS
+Docker version 29.10.2, build 57d3ebd
+Docker Compose version v5.8.1
+git version 2.43.0
+Python 3.12.3
+ansible [core 2.21.7]
+community.docker 5.4.2  
+Mem: 15841 MB
+Swap: 4096 MB
+## run 2
+systemctl enable --now docker
+--
+--- Versions
+Ubuntu 24.04.5 LTS
+Docker version 29.10.2, build 57d3ebd
+Docker Compose version v5.8.1
+git version 2.43.0
+Python 3.12.3
+ansible [core 2.21.7]
+community.docker 5.4.2  
+Mem: 15841 MB
+Swap: 4096 MB
+uid=1000(ubuntu) gid=1000(ubuntu) groups=1000(ubuntu),4(adm),20(dialout),24(cdrom),25(floppy),27(sudo),29(audio),30(dip),44(video),46(plugdev),995(docker)
+exit 0
+uid=1000(ubuntu) gid=1000(ubuntu) groups=1000(ubuntu),4(adm),20(dialout),24(cdrom),25(floppy),27(sudo),29(audio),30(dip),44(video),46(plugdev),995(docker)
+exit 0
