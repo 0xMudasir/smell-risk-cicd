@@ -5,9 +5,9 @@ Resume rule: read this file first, then continue from the first phase that is no
 | Phase | Status | PR |
 |---|---|---|
 | C0 Audit | done | #2 |
-| C1 Repo hygiene + dataset | done | branch `chore/c1-repo-hygiene` |
-| C2 PHP API | in progress | |
-| C3 Angular to PHP | todo | |
+| C1 Repo hygiene + dataset | done | #3 |
+| C2 PHP API | done | #4 |
+| C3 Angular to PHP | in progress | |
 | C4 Docker + Compose | todo | |
 | C5 Decoupled CI + E2E | todo | |
 | C6 Images + EC2 | todo | |
@@ -61,3 +61,15 @@ Gap table at the start of the capstone:
 - **Why (viva):** The raw file is over GitHub's limit only because of a source-code column the pipeline never reads.
   Dropping it lets anyone clone and reproduce. The licence was checked first (CC0), and the equality check proves the
   smaller file changes no result.
+
+### C2 PHP API
+
+- **Done:** Slim 4 gateway with 7 endpoints, input validation, CORS, request ids, JSON logs and SQLite history.
+- **Files:** `php-api/`, `scripts/cors-check.sh`, `scripts/cors-check.ps1`.
+- **Key output:** 46 PHPUnit tests pass, no PSR-12 violations, all CORS checks pass in both scripts. A prediction
+  through PHP equals the one from Flask, apart from the added `request_id`. With Flask stopped, health gives 503 and
+  predict gives 502.
+- **Evidence:** `C2_phpunit.txt`, `C2_phpcs.txt`, `C2_cors_check.txt`, `C2_curl_predict.txt`.
+- **Why (viva):** The trained model only loads in its own Python stack, so PHP does not reimplement it. PHP owns what
+  the public sees: the contract, validation, CORS and history. Because the ML service sits behind an interface, the
+  tests run the whole API without Python.

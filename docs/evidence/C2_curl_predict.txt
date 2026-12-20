@@ -1,0 +1,36 @@
+Typical smelly entity: the smelly-class median of every metric (ml/artifacts/dataset_audit.json).
+
+$ curl -X POST /api/predict  (through PHP)
+{"label":1,"model":{"name":"XGBoost","version":"1.0.0"},"probability":0.9081,"risk_tier":"critical","threshold_flags":[{"critical":7364.191575968007,"level":"warning","metric":"Volume","value":1931.182629540585,"warning":1931.1826295405845}],"top_contributors":[{"impact":1.0867540836334229,"metric":"Calculated Length","value":411.1828632628342},{"impact":0.962282121181488,"metric":"Logical Lines","value":56.0},{"impact":0.9428718090057373,"metric":"Difficulty","value":10.023456790123458},{"impact":-0.6127699613571167,"metric":"Distinct Operands","value":66.0},{"impact":-0.31974518299102783,"metric":"Total Operands","value":252.0}],"request_id":"caa95fe471f1bc5e"}
+[HTTP 200] 
+
+Same answer as the ML service called directly (ignoring request_id): True 
+
+$ curl -X POST /api/predict  (negative value, other fields missing)
+{"error":"validation_error","fields":{"Logical Lines":"must be a non-negative number","Distinct Operators":"required","Distinct Operands":"required","Total Operators":"required","Total Operands":"required","Vocabulary":"required","Length":"required","Calculated Length":"required","Volume":"required","Difficulty":"required","Effort":"required","Time Required":"required","Bugs":"required","Cyclomatic Complexity":"required"}}
+[HTTP 400] 
+
+$ curl -X POST /api/predict  (invalid JSON)
+{"error":"invalid_json"}
+[HTTP 400] 
+
+$ curl '/api/history?limit=2'
+{"count":2,"items":[{"id":10,"created_at":"2026-12-20T09:35:57Z","kind":"single","rows":1,"probability":0.9081,"label":1,"risk_tier":"critical","model_version":"1.0.0","request_id":"caa95fe471f1bc5e"},{"id":9,"created_at":"2026-12-20T09:35:56Z","kind":"single","rows":1,"probability":0.2093,"label":0,"risk_tier":"low","model_version":"1.0.0","request_id":"1b738f429a350ac3"}]}
+[HTTP 200] 
+
+$ curl /api/stats
+{"total":5011,"by_risk_tier":{"low":3577,"elevated":707,"critical":727}}
+[HTTP 200] 
+
+$ curl /api/unknown
+{"error":"not_found"}
+[HTTP 404] 
+
+ML service stopped:
+$ curl /api/health
+{"status":"degraded","model_loaded":false,"version":null,"api":{"service":"php-api","version":"1.0.0","php":"8.4.29"},"ml":{"status":"unreachable","model_loaded":false,"version":null},"db":"ok"}
+[HTTP 503]
+
+$ curl -X POST /api/predict
+{"error":"ml_unavailable","detail":"POST /api/predict failed: cURL error 7: Failed to connect to host.docker.internal port 5001 after 2 ms: Could not connect to server (see https://curl.se/libcurl/c/libcurl-errors.html) for http://host.docker.internal:5001/api/predict"}
+[HTTP 502 after 1.089177 s]

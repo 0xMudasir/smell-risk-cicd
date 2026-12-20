@@ -1,0 +1,6 @@
+$ vendor/bin/phpcs   (standard: PSR-12, see phpcs.xml)
+............................. 29 / 29 (100%)
+
+
+Time: 3.55 secs; Memory: 8MB
+exit code 0 = no violations: 0

@@ -1,0 +1,71 @@
+$ vendor/bin/phpunit --testdox
+PHPUnit 13.5.4 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.4.29
+Configuration: /app/phpunit.xml.dist
+
+..............................................                    46 / 46 (100%)
+
+Time: 00:00.801, Memory: 24.00 MB
+
+Batch (SmellRisk\Api\Tests\Batch)
+ ✔ Saves one summary row and counts tiers
+ ✔ File over 5 mb gives 413
+ ✔ Form dropped by php for its size gives 413
+ ✔ Missing or wrong file gives 400
+
+Cors (SmellRisk\Api\Tests\Cors)
+ ✔ Allowed origin gets headers
+ ✔ Disallowed origin gets no headers
+ ✔ Preflight from allowed origin
+ ✔ Preflight from disallowed origin
+ ✔ Error responses carry cors headers
+
+Health (SmellRisk\Api\Tests\Health)
+ ✔ Reports api ml and database
+ ✔ Is degraded when ml is down
+ ✔ Reports database failure
+
+History (SmellRisk\Api\Tests\History)
+ ✔ Is newest first and respects the limit
+ ✔ Limit bounds with data set "below minimum"
+ ✔ Limit bounds with data set "minimum"
+ ✔ Limit bounds with data set "maximum"
+ ✔ Limit bounds with data set "above maximum"
+ ✔ Limit bounds with data set "text"
+ ✔ Stats start at zero
+
+Http Basics (SmellRisk\Api\Tests\HttpBasics)
+ ✔ Reuses a plain request id and forwards it
+ ✔ Replaces an unsafe request id
+ ✔ Logs one json line per request
+ ✔ Unknown route and wrong method give json
+ ✔ Error detail is hidden in production
+ ✔ Schema is cached until it expires
+ ✔ Http client turns failures into ml unavailable
+ ✔ Config reads the environment and falls back to defaults
+
+Input Validator (SmellRisk\Api\Tests\InputValidator)
+ ✔ Rejects bad value with data set "negative"
+ ✔ Rejects bad value with data set "text"
+ ✔ Rejects bad value with data set "boolean"
+ ✔ Rejects bad value with data set "nested list"
+ ✔ Rejects bad value with data set "infinite"
+ ✔ Rejects bad value with data set "null"
+ ✔ Rejects bad value with data set "empty string"
+ ✔ Reports every missing field
+ ✔ Accepts numbers zero and numeric strings in model order
+ ✔ Lists unknown keys as ignored
+ ✔ Rejects input that is not an object
+
+Predict (SmellRisk\Api\Tests\Predict)
+ ✔ Returns the prediction and saves it
+ ✔ Accepts a bare metrics object
+ ✔ Returns field errors without calling the model
+ ✔ Lists ignored keys
+ ✔ Invalid json gives 400
+ ✔ Ml down gives 502 and saves nothing
+ ✔ Passes on a client error from the ml service
+ ✔ Still answers when the history cannot be saved
+
+OK (46 tests, 110 assertions)
