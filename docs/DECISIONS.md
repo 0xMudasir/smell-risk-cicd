@@ -402,3 +402,35 @@ One entry per non-trivial decision: *decision, alternatives, reason, effect*
 - **Alternatives:** Leave it on `production`, which now points to port 8000.
 - **Reason:** In that image Flask serves the page and the API from one port, so the same-origin build is the right one.
 - **Effect:** `docker-run.ps1` keeps working. Its history panel says that the history needs the PHP API.
+
+## Phase C4 - Docker images and Compose
+
+### C4.1 Debian-based runtime images for all three services
+- **Decision:** `python:3.13-slim`, `php:8.4-apache` and `nginx:1.30.9`, all on Debian 13.
+- **Alternatives:** Alpine variants, which are smaller.
+- **Reason:** One package manager (apt) keeps the Ansible playbook the same for every container. The pinned Python wheels are built for glibc, which Alpine does not use.
+- **Effect:** Larger images than Alpine, but one playbook and no compiling.
+
+### C4.2 The ML image leaves out NVIDIA's library and the test runner
+- **Decision:** Fetch xgboost with `--no-deps`. Its other dependencies, numpy and scipy, come with scikit-learn. Wheels are mounted during the install instead of copied. `pytest` is filtered out, and `gunicorn` is pinned to 27.0.1.
+- **Alternatives:** A plain `pip install -r requirements.txt`; the separate `xgboost-cpu` package.
+- **Reason:** On Linux, xgboost also installs a library of over 300 MB that only multi-GPU training uses. `xgboost-cpu` is another distribution, and rule 6 asks for the same package as in training.
+- **Effect:** 812 MB. The container returns the same probability as the local Python environment (0.9081 for the typical smelly entity), with the same explanation.
+
+### C4.3 nginx looks the API up at request time
+- **Decision:** Use Docker's DNS server as nginx's resolver, with the API address in a variable.
+- **Alternatives:** A plain `proxy_pass http://api:80`.
+- **Reason:** nginx resolves a plain name once, at start-up. If only the API container is recreated and gets a new address, nginx would answer 502 until it is restarted too.
+- **Effect:** Checked by recreating the API container alone (`C4_smoke_local.txt`).
+
+### C4.4 Node 22 LTS
+- **Decision:** Both Dockerfiles that build the UI use `node:22-slim`. CI follows in C5.
+- **Alternatives:** Stay on Node 20, which reached its end of life in April 2026.
+- **Reason:** Rule 0.4.6 allows the change only if the build passes. `npm ci` and `ng build` pass on Node 22.24.0.
+- **Effect:** The UI is built on a supported Node version.
+
+### C4.5 The single-image demo stays, but Compose is the main path
+- **Decision:** Keep the root `Dockerfile` and `docker-run.ps1`. The README presents Compose first.
+- **Alternatives:** Remove the older setup.
+- **Reason:** It is an earlier deliverable and still useful for a quick look.
+- **Effect:** It has no PHP API, so its history panel is empty by design. The newly built UI was tested inside the existing image; the full image was not rebuilt.

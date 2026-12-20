@@ -1,0 +1,8 @@
+$ docker images
+REPOSITORY                         TAG               SIZE
+ghcr.io/0xmudasir/smell-risk-ml    latest            812MB
+ghcr.io/0xmudasir/smell-risk-ui    latest            242MB
+ghcr.io/0xmudasir/smell-risk-api   latest            726MB
+
+For comparison, the older single image:
+smell-risk-dashboard               latest            1.26GB

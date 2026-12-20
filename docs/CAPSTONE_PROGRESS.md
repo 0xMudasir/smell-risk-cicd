@@ -8,8 +8,8 @@ Resume rule: read this file first, then continue from the first phase that is no
 | C1 Repo hygiene + dataset | done | #3 |
 | C2 PHP API | done | #4 |
 | C3 Angular to PHP | done | #5 |
-| C4 Docker + Compose | in progress | |
-| C5 Decoupled CI + E2E | todo | |
+| C4 Docker + Compose | done | #6 |
+| C5 Decoupled CI + E2E | in progress | |
 | C6 Images + EC2 | todo | |
 | C7 Ansible | todo | |
 | C8 Paper + final docs | todo | |
@@ -84,3 +84,16 @@ Gap table at the start of the capstone:
 - **Evidence:** `C3_builds.txt`.
 - **Why (viva):** The same code is built twice. The Pages build calls the API on the presenter's machine. The Docker
   build calls its own origin, so the live app needs no CORS at all. Only one environment file differs.
+
+### C4 Docker and Compose
+
+- **Done:** one multi-stage Dockerfile per service, `compose.yaml` with health-ordered start-up, nginx proxy, smoke
+  tests for Bash and PowerShell, README section with a diagram.
+- **Files:** `backend/Dockerfile`, `php-api/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf`, `compose.yaml`,
+  `scripts/smoke.sh`, `scripts/smoke.ps1`.
+- **Key output:** three healthy services. Sizes: ml 812 MB, api 726 MB, ui 242 MB. Both smoke tests pass, the history
+  survives `down` and `up`, and nginx finds a recreated API container.
+- **Evidence:** `C4_compose_ps.txt`, `C4_image_sizes.txt`, `C4_smoke_local.txt`.
+- **Why (viva):** Each service has its own runtime, so each gets its own image and can be rebuilt alone. Multi-stage
+  builds keep compilers and package managers' leftovers out of the result. Health checks, not start order, decide when
+  the next service may start.

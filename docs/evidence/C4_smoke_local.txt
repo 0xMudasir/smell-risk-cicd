@@ -1,0 +1,26 @@
+$ scripts/smoke.sh http://localhost:8080
+Smoke test of http://localhost:8080
+PASS  / returns the app
+PASS  health ok, model loaded, database ok
+PASS  schema has 14 features
+PASS  predict with the schema medians: low, probability 0.2093
+PASS  history has 5 row(s), including this prediction
+Smoke test passed
+
+$ scripts/smoke.ps1
+Smoke test of http://localhost:8080
+PASS  / returns the app
+PASS  health ok, model loaded, database ok
+PASS  schema has 14 features
+PASS  predict with the schema medians: low, probability 0.2093
+PASS  history has 6 row(s), including this prediction
+Smoke test passed
+
+--- The history survives a full restart
+stats before: {"total":7,"by_risk_tier":{"low":6,"elevated":0,"critical":1}}
+$ docker compose down && docker compose up -d --wait
+stats after:  {"total":7,"by_risk_tier":{"low":6,"elevated":0,"critical":1}}
+
+--- nginx finds the API again after its container is recreated alone
+$ docker compose up -d --force-recreate --no-deps --wait api
+/api/health through nginx: HTTP 200

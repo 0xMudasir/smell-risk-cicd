@@ -1,0 +1,8 @@
+$ docker compose config --quiet && echo valid
+valid
+
+$ docker compose ps
+NAME        IMAGE                                     STATUS                        PORTS
+smell-api   ghcr.io/0xmudasir/smell-risk-api:latest   Up About a minute (healthy)   0.0.0.0:8000->80/tcp, [::]:8000->80/tcp
+smell-ml    ghcr.io/0xmudasir/smell-risk-ml:latest    Up 59 seconds (healthy)       5000/tcp
+smell-ui    ghcr.io/0xmudasir/smell-risk-ui:latest    Up About a minute (healthy)   0.0.0.0:8080->80/tcp, [::]:8080->80/tcp
