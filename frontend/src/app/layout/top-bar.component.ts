@@ -12,8 +12,9 @@ import { buildInfo } from '../../environments/build-info';
       <div class="title">Smell Risk Dashboard · Roll No. 232073</div>
       <div class="meta">
         <span class="model">Model {{ model() }}</span>
-        <span class="pill" [class.on]="online() === true" [class.off]="online() === false">
-          <span class="dot"></span>{{ online() === null ? 'API checking' : online() ? 'API online' : 'API offline' }}
+        <span class="pill" role="status" [title]="summary()" [attr.aria-label]="summary()"
+              [class.on]="online() === true" [class.off]="online() === false">
+          <span class="dot"></span>{{ label() }}
         </span>
         <span class="build" title="Build commit and Actions run number">
           Build {{ build.sha }}{{ build.runNumber ? ' #' + build.runNumber : '' }}
@@ -44,6 +45,8 @@ export class TopBarComponent implements OnInit {
   readonly build = buildInfo;
   readonly model = signal('...');
   readonly online = this.health.online;
+  readonly label = this.health.label;
+  readonly summary = this.health.summary;
 
   ngOnInit(): void {
     this.health.start();

@@ -6,13 +6,13 @@ import { buildInfo } from '../../../environments/build-info';
   standalone: true,
   template: `
     <h1>Pipeline</h1>
-    <p class="t-muted">The lab workflow end to end: develop in VS Code, push to GitHub, CI builds and tests,
-      CD deploys the frontend to GitHub Pages, and a local Flask API serves predictions.</p>
+    <p class="t-muted">From a code change to a running system: push to GitHub, test each part and then all of
+      them together, publish, deploy, and configure the containers.</p>
 
     <ol class="steps">
-      @for (s of steps; track s.n) {
+      @for (s of steps; track s.title) {
         <li class="panel step">
-          <span class="n">{{ s.n }}</span>
+          <span class="n">{{ $index + 1 }}</span>
           <div><div class="st">{{ s.title }}</div><div class="t-muted t-13">{{ s.detail }}</div></div>
         </li>
       }
@@ -22,8 +22,9 @@ import { buildInfo } from '../../../environments/build-info';
       <h3>Current build</h3>
       <p class="mono">SHA {{ build.sha }}{{ build.runNumber ? ' · run #' + build.runNumber : '' }}
         {{ build.builtAt ? ' · ' + build.builtAt : ' · local dev build' }}</p>
-      <p class="t-muted t-12">The build tag changes after each push once CI/CD is live (proving CD worked).
-        Repo, Actions and live-site links are added when the repository is pushed (Phase 9).</p>
+      <p class="t-muted t-12">The build tag changes after each deployment.
+        See the <a [href]="repo">repository</a>, the <a [href]="repo + '/actions'">workflow runs</a> and the
+        <a href="https://0xmudasir.github.io/smell-risk-cicd/">GitHub Pages site</a>.</p>
     </div>
   `,
   styles: [`
@@ -37,14 +38,19 @@ import { buildInfo } from '../../../environments/build-info';
 })
 export class PipelineComponent {
   build = buildInfo;
+  repo = 'https://github.com/0xMudasir/smell-risk-cicd';
   steps = [
-    { n: 1, title: 'Develop in VS Code', detail: 'Python ML pipeline + Flask API + Angular app on Windows.' },
-    { n: 2, title: 'Commit and push', detail: 'Phased, stop-gated commits to the main branch on GitHub.' },
-    { n: 3, title: 'GitHub repository', detail: 'Source of truth; raw dataset and large files are gitignored.' },
-    { n: 4, title: 'CI (GitHub Actions)', detail: 'compileall + pytest (backend + model smoke) and an Angular production build.' },
-    { n: 5, title: 'CD to GitHub Pages', detail: 'On green CI, generate build-info, build with the repo base-href, deploy the browser bundle.' },
-    { n: 6, title: 'GitHub Pages site', detail: 'Static research pages render from exported JSON; Predict calls the API.' },
-    { n: 7, title: 'Flask ML API', detail: 'Runs locally (python backend/app.py); the top bar shows API online/offline.' },
-    { n: 8, title: 'End to end', detail: 'Enter metrics or upload a CSV, get a smell-risk prediction with threshold rulers.' },
+    { title: 'Develop in VS Code', detail: 'Python ML pipeline, PHP API and Angular app on Windows.' },
+    { title: 'Commit and push', detail: 'One branch per piece of work, Conventional Commits, and a pull request into main.' },
+    { title: 'GitHub repository', detail: 'Code, results and the public dataset file. The 618 MB raw dataset stays out of Git.' },
+    { title: 'PHP API', detail: 'The public REST API. It validates input, calls the Flask ML service, and keeps the prediction history.' },
+    { title: 'Flask ML service', detail: 'Internal only. It loads the XGBoost model and returns the prediction with its explanation.' },
+    { title: 'Docker Compose', detail: 'One command starts three containers: the web app, the PHP API and the ML service.' },
+    { title: 'Backend CI and Frontend CI', detail: 'Separate workflows, so a failure shows which side broke.' },
+    { title: 'Integration E2E', detail: 'Starts all three containers and tests them through a real browser. Required before merging to main.' },
+    { title: 'GitHub Pages', detail: 'After a green E2E run on main, the static research site is built and deployed.' },
+    { title: 'Container registry (GHCR)', detail: 'The same green run publishes the three images, tagged with the commit.' },
+    { title: 'AWS EC2', detail: 'The deployment scripts set up one Ubuntu server that pulls the images and runs the full app.' },
+    { title: 'Ansible', detail: 'Installs the monitoring tools in every container and checks that a second run changes nothing.' },
   ];
 }

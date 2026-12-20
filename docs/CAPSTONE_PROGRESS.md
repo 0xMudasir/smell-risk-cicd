@@ -7,8 +7,8 @@ Resume rule: read this file first, then continue from the first phase that is no
 | C0 Audit | done | #2 |
 | C1 Repo hygiene + dataset | done | #3 |
 | C2 PHP API | done | #4 |
-| C3 Angular to PHP | in progress | |
-| C4 Docker + Compose | todo | |
+| C3 Angular to PHP | done | #5 |
+| C4 Docker + Compose | in progress | |
 | C5 Decoupled CI + E2E | todo | |
 | C6 Images + EC2 | todo | |
 | C7 Ansible | todo | |
@@ -73,3 +73,14 @@ Gap table at the start of the capstone:
 - **Why (viva):** The trained model only loads in its own Python stack, so PHP does not reimplement it. PHP owns what
   the public sees: the contract, validation, CORS and history. Because the ML service sits behind an interface, the
   tests run the whole API without Python.
+
+### C3 Angular talks to the PHP API
+
+- **Done:** all UI calls go to the PHP API, a `docker` build configuration uses the same origin, the Predict page has a
+  "Recent predictions" panel, the status pill tells an API failure from a model failure, and the Pipeline page lists
+  the new steps.
+- **Files:** `frontend/src/environments/`, `frontend/angular.json`, `frontend/src/app/shared/recent-predictions.component.ts`.
+- **Key output:** both builds pass. A headless browser run against PHP and Flask shows a prediction and its history row.
+- **Evidence:** `C3_builds.txt`.
+- **Why (viva):** The same code is built twice. The Pages build calls the API on the presenter's machine. The Docker
+  build calls its own origin, so the live app needs no CORS at all. Only one environment file differs.

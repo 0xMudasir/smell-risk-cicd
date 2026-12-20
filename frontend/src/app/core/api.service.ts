@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { FeatureSchema, Health, ModelCard, PredictResponse } from './models';
+import { FeatureSchema, Health, HistoryItem, ModelCard, PredictResponse } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -22,5 +22,8 @@ export class ApiService {
     const fd = new FormData();
     fd.append('file', file);
     return this.http.post<{ count: number; results: PredictResponse[] }>(`${this.base}/api/predict/batch`, fd);
+  }
+  history(limit: number): Observable<{ count: number; items: HistoryItem[] }> {
+    return this.http.get<{ count: number; items: HistoryItem[] }>(`${this.base}/api/history`, { params: { limit } });
   }
 }

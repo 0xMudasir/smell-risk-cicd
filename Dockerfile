@@ -7,7 +7,8 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
 COPY frontend/ ./
-RUN npx ng build --configuration production
+# The docker configuration calls the API on the page's own origin, which here is Flask.
+RUN npx ng build --configuration docker
 # Output: /app/frontend/dist/smell-risk-dashboard/browser
 
 # ---------------------------------------------------------------------------

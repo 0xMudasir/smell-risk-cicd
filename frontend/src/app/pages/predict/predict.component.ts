@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, OnInit, inject, signal, computed, viewChild } from '@angular/core';
 import { DecimalPipe, PercentPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
@@ -6,13 +6,15 @@ import { ResultsService } from '../../core/results.service';
 import { RiskChipComponent } from '../../shared/risk-chip.component';
 import { ThresholdRulerComponent } from '../../shared/threshold-ruler.component';
 import { MetricNameComponent } from '../../shared/metric-name.component';
+import { RecentPredictionsComponent } from '../../shared/recent-predictions.component';
 import { environment } from '../../../environments/environment';
 import { FeatureSchema, PredictResponse, Rq2Thresholds, DatasetAudit } from '../../core/models';
 
 @Component({
   selector: 'app-predict',
   standalone: true,
-  imports: [DecimalPipe, PercentPipe, FormsModule, RiskChipComponent, ThresholdRulerComponent, MetricNameComponent],
+  imports: [DecimalPipe, PercentPipe, FormsModule, RiskChipComponent, ThresholdRulerComponent, MetricNameComponent,
+            RecentPredictionsComponent],
   template: `
     <h1>Predict</h1>
 
@@ -24,7 +26,7 @@ import { FeatureSchema, PredictResponse, Rq2Thresholds, DatasetAudit } from '../
     @if (offline()) {
       <div class="panel offline">
         <p>The prediction service isn't reachable at <code>{{ apiBase }}</code>.
-          Start it with <code>python backend/app.py</code>, then select Retry.</p>
+          Start it with <code>docker compose up -d</code>, then select Retry.</p>
         <button class="btn" (click)="init()">Retry</button>
       </div>
     }
@@ -104,6 +106,8 @@ import { FeatureSchema, PredictResponse, Rq2Thresholds, DatasetAudit } from '../
         @if (error()) { <div class="err" style="margin-top:12px">{{ error() }}</div> }
       </div>
     }
+
+    <app-recent-predictions />
   `,
   styles: [`
     .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
@@ -127,7 +131,8 @@ import { FeatureSchema, PredictResponse, Rq2Thresholds, DatasetAudit } from '../
 export class PredictComponent implements OnInit {
   private api = inject(ApiService);
   private results = inject(ResultsService);
-  apiBase = environment.apiBaseUrl;
+  private recent = viewChild(RecentPredictionsComponent);
+  apiBase = environment.apiBaseUrl || window.location.origin;
 
   mode = signal<'form' | 'csv'>('form');
   schema = signal<FeatureSchema | null>(null);
@@ -155,6 +160,7 @@ export class PredictComponent implements OnInit {
     });
     this.results.get<Rq2Thresholds>('rq2_thresholds.json').subscribe(t => this.thr.set(t));
     this.results.get<DatasetAudit>('dataset_audit.json').subscribe(a => this.audit.set(a));
+    this.recent()?.refresh();
   }
 
   private setSchema(s: FeatureSchema): void {
@@ -178,7 +184,7 @@ export class PredictComponent implements OnInit {
     const metrics: Record<string, number> = {};
     for (const f of this.schema()!.features) metrics[f.name] = this.num(this.values[f.name]);
     this.api.predict(metrics).subscribe({
-      next: r => { this.result.set(r); this.busy.set(false); },
+      next: r => { this.result.set(r); this.busy.set(false); this.recent()?.refresh(); },
       error: e => {
         this.busy.set(false);
         this.error.set(e?.error?.error === 'validation_error'
@@ -195,7 +201,7 @@ export class PredictComponent implements OnInit {
     if (!file) return;
     this.error.set('');
     this.api.predictBatch(file).subscribe({
-      next: r => this.batch.set(r.results),
+      next: r => { this.batch.set(r.results); this.recent()?.refresh(); },
       error: e => { this.error.set(e?.error?.error ? JSON.stringify(e.error) : 'Batch failed.'); if (e.status === 0) this.offline.set(true); },
     });
   }

@@ -111,5 +111,17 @@ export interface PredictResponse {
   model: { name: string; version: string };
   ignored?: string[];
   row?: number;
+  request_id?: string;
 }
-export interface Health { status: string; model_loaded: boolean; version: string; }
+export interface Health {
+  status: string; model_loaded: boolean; version: string | null;
+  // Added by the PHP API; absent when the UI talks to the Flask service directly.
+  api?: { service: string; version: string; php: string };
+  ml?: { status: string; model_loaded: boolean; version: string | null };
+  db?: string;
+}
+export interface HistoryItem {
+  id: number; created_at: string; kind: 'single' | 'batch'; rows: number;
+  probability: number | null; label: number | null; risk_tier: PredictResponse['risk_tier'] | null;
+  model_version: string | null; request_id: string;
+}

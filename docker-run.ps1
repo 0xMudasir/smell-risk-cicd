@@ -26,7 +26,7 @@ $ErrorActionPreference = 'Continue'
 
 $Image     = 'smell-risk-dashboard:latest'
 $Container = 'smell-risk-dashboard'
-# Fixed: the production Angular build calls the API at http://localhost:5000.
+# The dashboard and the API share this port.
 $Port      = 5000
 
 Set-Location -Path $PSScriptRoot
