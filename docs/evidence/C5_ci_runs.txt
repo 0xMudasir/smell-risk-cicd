@@ -1,0 +1,25 @@
+First runs of the separate workflows on main, 2026-12-20
+
+$ gh run list --branch main
+Integration E2E	push	success	701e0b4	https://github.com/0xMudasir/smell-risk-cicd/actions/runs/50618878427
+Deploy to GitHub Pages	workflow_run	success	a26745a	https://github.com/0xMudasir/smell-risk-cicd/actions/runs/50618790807
+Integration E2E	push	success	a26745a	https://github.com/0xMudasir/smell-risk-cicd/actions/runs/50618635023
+Deploy to GitHub Pages	workflow_run	success	84af150	https://github.com/0xMudasir/smell-risk-cicd/actions/runs/50618545045
+Integration E2E	push	success	84af150	https://github.com/0xMudasir/smell-risk-cicd/actions/runs/50618334949
+Backend CI	push	success	84af150	https://github.com/0xMudasir/smell-risk-cicd/actions/runs/50618334972
+Frontend CI	push	success	84af150	https://github.com/0xMudasir/smell-risk-cicd/actions/runs/50618334975
+
+$ gh run list --branch ci/c5-decoupled-e2e   (pull request #7)
+Frontend CI	pull_request	success	e9d15ab	https://github.com/0xMudasir/smell-risk-cicd/actions/runs/50618144002
+Backend CI	pull_request	success	e9d15ab	https://github.com/0xMudasir/smell-risk-cicd/actions/runs/50618143986
+Integration E2E	pull_request	success	e9d15ab	https://github.com/0xMudasir/smell-risk-cicd/actions/runs/50618144014
+Frontend CI	pull_request	success	8470630	https://github.com/0xMudasir/smell-risk-cicd/actions/runs/50617894710
+Backend CI	pull_request	success	8470630	https://github.com/0xMudasir/smell-risk-cicd/actions/runs/50617894667
+Integration E2E	pull_request	success	8470630	https://github.com/0xMudasir/smell-risk-cicd/actions/runs/50617894706
+Integration E2E	pull_request	success	191a9b0	https://github.com/0xMudasir/smell-risk-cicd/actions/runs/50617652289
+Frontend CI	pull_request	success	191a9b0	https://github.com/0xMudasir/smell-risk-cicd/actions/runs/50617652274
+CI	pull_request	success	191a9b0	https://github.com/0xMudasir/smell-risk-cicd/actions/runs/50617652200
+Backend CI	pull_request	success	191a9b0	https://github.com/0xMudasir/smell-risk-cicd/actions/runs/50617652258
+
+$ gh api repos/0xMudasir/smell-risk-cicd/rulesets/30043228
+{"conditions":{"ref_name":{"exclude":[],"include":["~DEFAULT_BRANCH"]}},"enforcement":"active","name":"main needs Integration E2E","rules":[{"parameters":{"do_not_enforce_on_create":false,"required_status_checks":[{"context":"Integration E2E","integration_id":15368}],"strict_required_status_checks_policy":false},"type":"required_status_checks"}]}

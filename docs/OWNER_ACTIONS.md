@@ -9,6 +9,8 @@ Things only you can do. Item 1 is the only one the capstone still needs.
 | 3 | Delete the empty file `C:\Windows\Temp\x`. A mistyped command created it during C2, and the rules forbid deleting files outside the repo | optional |
 | 4 | Take a screenshot of the red and green checks on [pull request #8](https://github.com/0xMudasir/smell-risk-cicd/pull/8), the failure demo | optional |
 | 5 | Take screenshots of the live site on EC2, once it runs | optional |
+| 6 | Upload `docs/paper/overleaf-upload.zip` to Overleaf (New project, Upload project). It is on this machine only. If the figures time out there, use the committed `docs/paper/paper.pdf` | optional |
+| 7 | Before submitting the paper, add what only the authors know. See below | before submission |
 
 ## 1. AWS access
 
@@ -44,3 +46,10 @@ aws ec2 wait instance-terminated --instance-ids <instance-id>
 aws ec2 delete-security-group --group-name smell-risk-sg
 aws ec2 delete-key-pair --key-name smell-risk-ec2
 ```
+
+## 7. Before submitting the paper
+
+- Ali Javeed Pirzada's affiliation, and an email address for the corresponding author.
+- The journal's statements: author contributions, competing interests, funding, and the use of AI tools. Elsevier asks
+  authors to declare AI assistance in writing.
+- More related work from after 2018. The paragraph on quality gates has no citation yet.

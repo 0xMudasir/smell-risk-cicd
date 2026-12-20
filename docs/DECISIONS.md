@@ -481,6 +481,12 @@ One entry per non-trivial decision: *decision, alternatives, reason, effect*
 - **Reason:** No AWS credentials are configured on this machine, and mistakes are cheaper to find before real resources exist.
 - **Effect:** The logic is checked: create, reuse, replace the SSH address, restart a stopped instance. A simulator does not prove that a real deployment works, so C6 stays open until one has run (`C6_scripts_simulated.txt`).
 
+### C6.5 Images are pushed one at a time
+- **Decision:** The publish workflow pushes `ui`, `api` and `ml` in turn and reports each result.
+- **Alternatives:** Keep one `docker compose push` for all three.
+- **Reason:** GHCR answered "denied" in both attempts of the first run, and the parallel push hid which image was affected. The next run, with the workflow unchanged, succeeded, so the refusal was temporary. The cause is not known.
+- **Effect:** If it happens again, the log names the image. Re-running the job is the first thing to try.
+
 ## Phase C7 - Ansible on the containers
 
 ### C7.1 Connect through Docker, not SSH
@@ -506,3 +512,29 @@ One entry per non-trivial decision: *decision, alternatives, reason, effect*
 - **Alternatives:** Install Ansible in WSL.
 - **Reason:** Ansible does not run on Windows, and WSL here needs a sudo password. `CAPSTONE.md` C7 allows the container.
 - **Effect:** The same command works on Windows, Linux and EC2.
+
+## Phase C8 - Paper, final docs and release
+
+### C8.1 The PDF is compiled in GitHub Actions
+- **Decision:** The Paper workflow compiles `paper.tex`. The committed `paper.pdf` is the file it produced.
+- **Alternatives:** Install LaTeX on the laptop; pull the TeX Live Docker image.
+- **Reason:** LaTeX is not installed here and the TeX Live image is several gigabytes. The workflow also checks every later change to the paper.
+- **Effect:** After editing `paper.tex`, download the new PDF from the workflow run and commit it.
+
+### C8.2 The draft notes are removed, not hidden
+- **Decision:** Delete the "Draft notes" section and its switch.
+- **Alternatives:** Keep the section with `\draftnotesfalse`.
+- **Reason:** The source is public and goes to Overleaf. Most of the notes are settled, and the open ones are in `docs/OWNER_ACTIONS.md`.
+- **Effect:** The paper source contains only the paper.
+
+### C8.3 References checked against their publishers
+- **Decision:** Check all references against Crossref, the publisher's page, OpenAlex or a library catalogue, and replace the placeholder authors of SmellyCode++.
+- **Alternatives:** Keep the entries as first written.
+- **Reason:** The draft said they were written from memory.
+- **Effect:** Alomari, Alazba, Aljamaan and Alshayeb are now credited, and the dataset has its own entry.
+
+### C8.4 Release v2.0.0 before the EC2 deployment
+- **Decision:** Tag `v2.0.0` when C8 is merged. The paper says plainly that the stack has not been deployed to a real instance yet.
+- **Alternatives:** Hold the release until AWS access exists.
+- **Reason:** `CAPSTONE.md` 0.2 says to finish everything else first. The release is complete without a server.
+- **Effect:** After the deployment, the cloud paragraph, README and evidence map change, and a `v2.0.1` follows.
