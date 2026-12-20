@@ -9,7 +9,7 @@ Resume rule: read this file first, then continue from the first phase that is no
 | C2 PHP API | done | #4 |
 | C3 Angular to PHP | done | #5 |
 | C4 Docker + Compose | done | #6 |
-| C5 Decoupled CI + E2E | in progress | |
+| C5 Decoupled CI + E2E | done | #7 |
 | C6 Images + EC2 | todo | |
 | C7 Ansible | todo | |
 | C8 Paper + final docs | todo | |
@@ -97,3 +97,14 @@ Gap table at the start of the capstone:
 - **Why (viva):** Each service has its own runtime, so each gets its own image and can be rebuilt alone. Multi-stage
   builds keep compilers and package managers' leftovers out of the result. Health checks, not start order, decide when
   the next service may start.
+
+### C5 Separate CI workflows and the end-to-end gate
+
+- **Done:** `ci.yml` replaced by three workflows, nine Playwright tests against the full stack, Pages deployment after
+  the E2E run, README badges, ruleset on `main`, failure demo.
+- **Files:** `.github/workflows/backend-ci.yml`, `frontend-ci.yml`, `integration-e2e.yml`, `deploy.yml`, `e2e/`.
+- **Key output:** all checks green on PR #7. On the demo PR #8, one broken PHP test made Backend CI red while Frontend
+  CI and Integration E2E stayed green.
+- **Evidence:** `C5_ci_runs.txt`, `C5_failure_demo.txt`.
+- **Why (viva):** Split workflows tell you which part broke without reading logs. The end-to-end test is the one
+  required check, because it always runs and proves that the parts work together.

@@ -434,3 +434,23 @@ One entry per non-trivial decision: *decision, alternatives, reason, effect*
 - **Alternatives:** Remove the older setup.
 - **Reason:** It is an earlier deliverable and still useful for a quick look.
 - **Effect:** It has no PHP API, so its history panel is empty by design. The newly built UI was tested inside the existing image; the full image was not rebuilt.
+
+## Phase C5 - Separate CI workflows and the end-to-end gate
+
+### C5.1 Only Integration E2E is a required check
+- **Decision:** The ruleset on `main` requires the "Integration E2E" check. Backend CI and Frontend CI are not required.
+- **Alternatives:** Require all three.
+- **Reason:** Backend CI and Frontend CI have path filters, so they do not run on every pull request. A required check that never starts blocks the merge forever. Integration E2E always runs and exercises all three services.
+- **Effect:** A red Backend CI or Frontend CI is visible on the pull request but does not block the merge by itself.
+
+### C5.2 CI tests freshly built images
+- **Decision:** Integration E2E builds the three images from the commit under test and starts them with the same `compose.yaml` that users run.
+- **Alternatives:** Start the services directly on the runner; mock the model service.
+- **Reason:** It also catches mistakes in the Dockerfiles, the nginx proxy and the health checks.
+- **Effect:** The job takes about a minute and a half, which is acceptable for a merge gate.
+
+### C5.3 Playwright runs Chromium only, with plain JavaScript tests
+- **Decision:** One browser, and tests written in JavaScript in their own `e2e/` package.
+- **Alternatives:** All three browser engines; tests inside the Angular project.
+- **Reason:** `CAPSTONE.md` C5 asks for Chromium only. A separate package keeps test dependencies out of the UI image.
+- **Effect:** Browser-specific problems in Firefox or Safari would not be caught.
