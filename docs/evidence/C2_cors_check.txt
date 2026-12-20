@@ -1,0 +1,17 @@
+$ scripts/cors-check.sh
+API http://localhost:8000
+PASS  preflight, allowed origin: status 204, allow-origin 'http://localhost:4200'
+PASS  preflight, disallowed origin: status 204, allow-origin 'none'
+PASS  GET, allowed origin: status 200, allow-origin 'http://localhost:4200'
+PASS  GET, disallowed origin: status 200, allow-origin 'none'
+PASS  POST predict, allowed origin: status 200, allow-origin 'http://localhost:4200'
+All CORS checks passed
+
+$ scripts/cors-check.ps1
+API http://localhost:8000
+PASS  preflight, allowed origin: status 204, allow-origin 'http://localhost:4200'
+PASS  preflight, disallowed origin: status 204, allow-origin 'none'
+PASS  GET, allowed origin: status 200, allow-origin 'http://localhost:4200'
+PASS  GET, disallowed origin: status 200, allow-origin 'none'
+PASS  POST predict, allowed origin: status 200, allow-origin 'http://localhost:4200'
+All CORS checks passed

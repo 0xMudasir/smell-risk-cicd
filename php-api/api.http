@@ -1,0 +1,69 @@
+# Example requests for the PHP API. Use with the VS Code "REST Client" extension.
+@api = http://localhost:8000
+
+### Health of the API, the ML service and the database
+GET {{api}}/api/health
+
+### Model card
+GET {{api}}/api/model-info
+
+### Feature schema (cached for 10 minutes)
+GET {{api}}/api/schema
+
+### Predict one entity (the dataset medians)
+POST {{api}}/api/predict
+Content-Type: application/json
+
+{
+  "metrics": {
+    "Logical Lines": 9.0,
+    "Distinct Operators": 3.0,
+    "Distinct Operands": 20.0,
+    "Total Operators": 7.0,
+    "Total Operands": 43.0,
+    "Vocabulary": 23.0,
+    "Length": 52.0,
+    "Calculated Length": 91.19344939991072,
+    "Volume": 232.19280948873623,
+    "Difficulty": 2.727272727272727,
+    "Effort": 587.1202031687609,
+    "Time Required": 32.61778906493116,
+    "Bugs": 0.077397603162912,
+    "Cyclomatic Complexity": 2.0
+  }
+}
+
+### Validation error: fields missing, one negative
+POST {{api}}/api/predict
+Content-Type: application/json
+
+{ "metrics": { "Logical Lines": -5 } }
+
+### Invalid JSON
+POST {{api}}/api/predict
+Content-Type: application/json
+
+{ "metrics":
+
+### Batch prediction from a CSV file
+POST {{api}}/api/predict/batch
+Content-Type: multipart/form-data; boundary=boundary42
+
+--boundary42
+Content-Disposition: form-data; name="file"; filename="rows.csv"
+Content-Type: text/csv
+
+Logical Lines,Distinct Operators,Distinct Operands,Total Operators,Total Operands,Vocabulary,Length,Calculated Length,Volume,Difficulty,Effort,Time Required,Bugs,Cyclomatic Complexity
+9.0,3.0,20.0,7.0,43.0,23.0,52.0,91.19344939991072,232.19280948873623,2.727272727272727,587.1202031687609,32.61778906493116,0.077397603162912,2.0
+--boundary42--
+
+### Latest 5 predictions
+GET {{api}}/api/history?limit=5
+
+### Totals per risk tier
+GET {{api}}/api/stats
+
+### CORS preflight from the Angular dev server
+OPTIONS {{api}}/api/predict
+Origin: http://localhost:4200
+Access-Control-Request-Method: POST

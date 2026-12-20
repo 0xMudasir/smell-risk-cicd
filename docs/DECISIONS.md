@@ -356,3 +356,29 @@ One entry per non-trivial decision: *decision, alternatives, reason, effect*
 - **Alternatives:** Leave the label source as "not confirmed".
 - **Reason:** The full article was behind a browser check in Phase 1 and is readable now.
 - **Effect:** Circularity stays plausible for the tool-based part, so the Phase 5 ablation remains the right check. Noted in `data/README.md`.
+
+## Phase C2 - PHP API
+
+### C2.1 PHP is a gateway in front of the Python model
+- **Decision:** The PHP API is the only public API. It validates, forwards to the Flask service, stores history and sets CORS headers.
+- **Alternatives:** Port the model to PHP; let the browser call Flask directly and use PHP only for history.
+- **Reason:** `model.joblib` needs the exact Python versions it was trained with (rule 6). A port would be a second implementation to keep equal. One public entry point keeps the contract, limits and CORS rules in one place.
+- **Effect:** Flask becomes internal. Response shapes are unchanged, so the Angular models still fit. The only addition to a prediction is `request_id`.
+
+### C2.2 Slim 4, Guzzle 7, PHPUnit 13, PHP_CodeSniffer 4
+- **Decision:** PHP 8.4 with Slim 4.16.2, slim/psr7 1.9.0, Guzzle 7.19.1, PHPUnit 13.5.4 and PHP_CodeSniffer 4.0.4, pinned in `composer.lock`. The Composer platform is set to PHP 8.4.1.
+- **Alternatives:** Laravel or Symfony; plain PHP without a framework.
+- **Reason:** Seven endpoints do not need a full framework. Slim uses PSR-7 requests, so tests call the app without a web server. 8.4.1 is the lowest version PHPUnit 13 accepts.
+- **Effect:** 46 tests run in seconds with a fake ML client and an in-memory database.
+
+### C2.3 SQLite for the prediction history
+- **Decision:** One SQLite file on a volume. The table is created on first use.
+- **Alternatives:** MySQL or PostgreSQL in a fourth container.
+- **Reason:** One host and few writes. SQLite adds no container, password or backup process.
+- **Effect:** The history survives container restarts. It would have to change before running more than one API host.
+
+### C2.4 Behaviour the spec left open
+- **Decision:** (a) A history limit outside 1 to 100 gives 400 instead of being clamped. (b) If the history cannot be saved, the prediction is still returned, the error is logged and health reports `db: error`. (c) Batch rows count towards `/api/stats` through per-tier counters on the batch row. (d) A CSV batch may take 6 times `ML_TIMEOUT_SECONDS`. (e) JSON booleans are rejected, while Flask would read `true` as 1.
+- **Alternatives:** Clamp silently; fail the prediction; leave batches out of the statistics; one timeout for everything.
+- **Reason:** (a) and (e) report mistakes instead of hiding them. (b) keeps the main function working when a secondary one fails. (c) keeps the totals consistent. (d) 5,000 rows took about 2 s on the laptop, and a small EC2 instance is slower.
+- **Effect:** Each one is covered by a test, except the batch timeout value.
