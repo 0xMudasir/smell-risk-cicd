@@ -1,0 +1,52 @@
+# Capstone progress
+
+Resume rule: read this file first, then continue from the first phase that is not `done`.
+
+| Phase | Status | PR |
+|---|---|---|
+| C0 Audit | done | see log |
+| C1 Repo hygiene + dataset | in progress | |
+| C2 PHP API | todo | |
+| C3 Angular to PHP | todo | |
+| C4 Docker + Compose | todo | |
+| C5 Decoupled CI + E2E | todo | |
+| C6 Images + EC2 | todo | |
+| C7 Ansible | todo | |
+| C8 Paper + final docs | todo | |
+
+## Accounts (checked 2026-12-20)
+
+| Account | Works | Note |
+|---|---|---|
+| GitHub push | yes | |
+| GitHub CLI | yes | scopes: repo, workflow, read:org, gist |
+| Docker | yes | Docker Desktop has to be started after a reboot |
+| AWS | **no** | no CLI and no credentials on this machine; only C6 provisioning depends on it |
+| Overleaf | n/a | owner only |
+
+## Blocked
+
+- C6 provisioning: waits for AWS credentials. All other work continues.
+
+## Log
+
+### C0 Audit
+
+Gap table at the start of the capstone:
+
+| Capstone step | Status at C0 | Evidence |
+|---|---|---|
+| 1 Baseline + novel model | done (docs need the final mapping) | `ml/artifacts/`, `docs/REPORT.md`, `ml/reports/gate_eval_summary.md` |
+| 2 Frontend + PHP backend | partial: Angular and Flask exist, no PHP | `frontend/`, `backend/` |
+| 3 Repo, branching, dataset | partial: no `.env.example`, no public dataset, one branch | `.gitignore`, `data/README.md` |
+| 4 Decoupled CI + E2E | partial: one `ci.yml`, no E2E | `.github/workflows/` |
+| 5 Docker + Compose | partial: one combined image, no Compose | `Dockerfile` |
+| 6 EC2 deployment | missing | |
+| 7 Ansible | missing | |
+| 8 Journal paper with DevOps | partial: `article` class draft, no DevOps section | `docs/paper/paper.tex` |
+
+- **Done:** audited git, tools and accounts; kept the local edits; recorded the defaults (C0.1 to C0.4).
+- **Files:** `docs/evidence/C0_tools_accounts.txt`, `docs/DECISIONS.md`, `CLAUDE.md` (pointer line).
+- **Machine note:** the older `smell-risk-dashboard` container holds port 5000, so local Flask test runs use 5001.
+- **Why (viva):** An audit first means later phases only fill real gaps. Checking logins early shows which steps can
+  stall, and only AWS can. Writing the defaults down makes each later choice traceable.

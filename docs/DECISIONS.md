@@ -304,3 +304,29 @@ One entry per non-trivial decision: *decision, alternatives, reason, effect*
 - **Alternatives:** Write them straight into the deployed thresholds.
 - **Reason:** Changing them changes every API and dashboard prediction, so it should be a separate, reviewed step (train_final reads gate_eval.json, then export and re-test).
 - **Effect:** Values stored under `deployment_cutoffs` in `gate_eval.json`; the full-data metric thresholds match the deployed ones exactly.
+
+## Phase C0 - Capstone audit and defaults
+
+### C0.1 Target journal class: Elsevier `elsarticle`
+- **Decision:** Write the final paper in `elsarticle` (target: *Information and Software Technology*).
+- **Alternatives:** `IEEEtran`; keep the plain `article` class.
+- **Reason:** It is the default set in `CAPSTONE.md` C0, it ships with TeX Live and Overleaf, and the journal publishes empirical software engineering work.
+- **Effect:** `docs/paper/paper.tex` moves to `elsarticle` in C8. Authors stay as they already appear in the draft: Mudasir Ali and Ali Javeed Pirzada.
+
+### C0.2 EC2 defaults
+- **Decision:** `t3.small` (2 GB), Ubuntu 24.04 LTS, 20 GB gp3, region from `aws configure` (fallback `ap-south-1`).
+- **Alternatives:** `t3.micro` (1 GB); a managed container service.
+- **Reason:** Three containers, one of them holding two XGBoost workers, do not fit comfortably in 1 GB. A single host matches the Compose file that CI tests.
+- **Effect:** Used by `deploy/ec2/` in C6.
+
+### C0.3 Missing local tools run in containers
+- **Decision:** PHP, Composer, the AWS CLI, LaTeX and Ansible are not installed on the laptop. They run from Docker images (or WSL Ubuntu, which shares the Docker engine).
+- **Alternatives:** Install each tool on Windows.
+- **Reason:** Nothing on the laptop changes, and the versions are the ones recorded in the repo.
+- **Effect:** Every check can be repeated on any machine that has Docker.
+
+### C0.4 Stray space in the npm package name
+- **Decision:** The uncommitted edit that added a trailing space to `"name"` in `frontend/package.json` is kept in history, then reverted in the next commit.
+- **Alternatives:** Discard it (forbidden by C0); ship it.
+- **Reason:** npm package names may not contain trailing spaces, and the edit has no visible purpose.
+- **Effect:** `package.json` matches `main` again and nothing was lost.
