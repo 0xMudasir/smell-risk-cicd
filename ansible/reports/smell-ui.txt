@@ -1,0 +1,10 @@
+Container: smell-ui
+System:    Debian 13.8
+
+Monitoring packages
+curl       8.14.1-2+deb13u7
+htop       3.4.1-5
+iproute2   6.15.0-1
+lsof       4.99.4+dfsg-2
+procps     2:4.0.4-9
+sysstat    12.7.5-2

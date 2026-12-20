@@ -1,0 +1,149 @@
+/usr/local/lib/python3.13/site-packages/ansible/_internal/_ssh/_ssh_agent.py:17: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+  from cryptography.hazmat.primitives.asymmetric.dsa import (
+
+PLAY [Monitoring tools in the application containers] **************************
+
+TASK [Bootstrap Python where it is missing] ************************************
+changed: [smell-api]
+changed: [smell-ui]
+changed: [smell-ml]
+
+TASK [Gather facts] ************************************************************
+ok: [smell-ml]
+ok: [smell-ui]
+ok: [smell-api]
+
+TASK [Install the monitoring packages] *****************************************
+changed: [smell-ui]
+changed: [smell-api]
+changed: [smell-ml]
+
+TASK [Read the installed packages] *********************************************
+ok: [smell-ml]
+ok: [smell-ui]
+ok: [smell-api]
+
+TASK [Check that every package is installed] ***********************************
+ok: [smell-ml] => 
+    changed: false
+    msg: All 6 packages are installed
+ok: [smell-api] => 
+    changed: false
+    msg: All 6 packages are installed
+ok: [smell-ui] => 
+    changed: false
+    msg: All 6 packages are installed
+
+TASK [Check that the tools run] ************************************************
+ok: [smell-ml] => (item=ps)
+ok: [smell-ui] => (item=ps)
+ok: [smell-api] => (item=ps)
+ok: [smell-ui] => (item=ss)
+ok: [smell-api] => (item=ss)
+ok: [smell-ml] => (item=ss)
+ok: [smell-ui] => (item=free)
+ok: [smell-api] => (item=free)
+ok: [smell-ml] => (item=free)
+
+TASK [Show the output] *********************************************************
+ok: [smell-ml] => (item=ps -eo pid,user,comm) => 
+    msg:
+    - '    PID USER     COMMAND'
+    - '      1 appuser  gunicorn'
+    - '      7 appuser  gunicorn'
+    - '     35 appuser  gunicorn'
+    - '   1376 root     sh'
+    - '   1382 root     sh'
+    - '   1383 root     python3'
+    - '   1384 root     ps'
+ok: [smell-ml] => (item=ss -tln) => 
+    msg:
+    - State  Recv-Q Send-Q Local Address:Port  Peer Address:Port
+    - 'LISTEN 0      4096      127.0.0.11:37393      0.0.0.0:*   '
+    - 'LISTEN 0      2048         0.0.0.0:5000       0.0.0.0:*   '
+ok: [smell-ml] => (item=free -m) => 
+    msg:
+    - '               total        used        free      shared  buff/cache   available'
+    - 'Mem:           15841        1946        6698          54        7493       13894'
+    - 'Swap:           4096           0        4096'
+ok: [smell-api] => (item=ps -eo pid,user,comm) => 
+    msg:
+    - '    PID USER     COMMAND'
+    - '      1 root     apache2'
+    - '     17 www-data apache2'
+    - '     18 www-data apache2'
+    - '     19 www-data apache2'
+    - '     20 www-data apache2'
+    - '     21 www-data apache2'
+    - '     28 www-data apache2'
+    - '    970 root     sh'
+    - '    976 root     sh'
+    - '    977 root     python3'
+    - '    978 root     ps'
+ok: [smell-api] => (item=ss -tln) => 
+    msg:
+    - State  Recv-Q Send-Q Local Address:Port  Peer Address:Port
+    - 'LISTEN 0      4096      127.0.0.11:34409      0.0.0.0:*   '
+    - 'LISTEN 0      511          0.0.0.0:80         0.0.0.0:*   '
+ok: [smell-api] => (item=free -m) => 
+    msg:
+    - '               total        used        free      shared  buff/cache   available'
+    - 'Mem:           15841        1980        6663          54        7493       13860'
+    - 'Swap:           4096           0        4096'
+ok: [smell-ui] => (item=ps -eo pid,user,comm) => 
+    msg:
+    - '    PID USER     COMMAND'
+    - '      1 root     nginx'
+    - '     28 nginx    nginx'
+    - '     29 nginx    nginx'
+    - '     30 nginx    nginx'
+    - '     31 nginx    nginx'
+    - '     32 nginx    nginx'
+    - '     33 nginx    nginx'
+    - '     34 nginx    nginx'
+    - '     35 nginx    nginx'
+    - '     36 nginx    nginx'
+    - '     37 nginx    nginx'
+    - '     38 nginx    nginx'
+    - '     39 nginx    nginx'
+    - '     40 nginx    nginx'
+    - '     41 nginx    nginx'
+    - '     42 nginx    nginx'
+    - '     43 nginx    nginx'
+    - '     44 nginx    nginx'
+    - '     45 nginx    nginx'
+    - '     46 nginx    nginx'
+    - '     47 nginx    nginx'
+    - '     48 nginx    nginx'
+    - '     49 nginx    nginx'
+    - '     50 nginx    nginx'
+    - '     51 nginx    nginx'
+    - '     52 nginx    nginx'
+    - '     53 nginx    nginx'
+    - '     54 nginx    nginx'
+    - '     55 nginx    nginx'
+    - '   1098 root     sh'
+    - '   1104 root     sh'
+    - '   1105 root     python3'
+    - '   1106 root     ps'
+ok: [smell-ui] => (item=ss -tln) => 
+    msg:
+    - State  Recv-Q Send-Q Local Address:Port  Peer Address:Port
+    - 'LISTEN 0      511          0.0.0.0:80         0.0.0.0:*   '
+    - 'LISTEN 0      4096      127.0.0.11:45075      0.0.0.0:*   '
+ok: [smell-ui] => (item=free -m) => 
+    msg:
+    - '               total        used        free      shared  buff/cache   available'
+    - 'Mem:           15841        1979        6664          54        7493       13861'
+    - 'Swap:           4096           0        4096'
+
+TASK [Write the report on the controller] **************************************
+changed: [smell-ml -> localhost]
+changed: [smell-api -> localhost]
+changed: [smell-ui -> localhost]
+
+PLAY RECAP *********************************************************************
+smell-api                  : ok=8    changed=3    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+smell-ml                   : ok=8    changed=3    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+smell-ui                   : ok=8    changed=3    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+

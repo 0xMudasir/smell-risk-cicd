@@ -1,0 +1,7 @@
+Container: {{ inventory_hostname }}
+System:    {{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }}
+
+Monitoring packages
+{% for name in monitoring_packages | sort %}
+{{ '%-10s' | format(name) }} {{ ansible_facts.packages[name][0].version }}
+{% endfor %}
