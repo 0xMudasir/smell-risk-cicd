@@ -1,0 +1,57 @@
+name: Integration E2E
+
+# No path filter: this is the required check on main, so it has to run for every change.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    # The branch ruleset requires a check with exactly this name.
+    name: Integration E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start the full stack
+        run: |
+          cp .env.example .env
+          docker compose up -d --build --wait
+          docker compose ps
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Install Playwright
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps --only-shell chromium
+      - name: Run the end-to-end tests
+        working-directory: e2e
+        env:
+          BASE_URL: http://localhost:8080
+          API_URL: http://localhost:8000
+        run: npx playwright test
+      - name: Save the container logs
+        if: failure()
+        run: docker compose logs --no-color > compose-logs.txt
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-failure
+          path: |
+            compose-logs.txt
+            e2e/playwright-report/
+            e2e/test-results/
+          if-no-files-found: ignore
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v

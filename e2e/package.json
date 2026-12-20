@@ -1,0 +1,11 @@
+{
+  "name": "smell-risk-e2e",
+  "private": true,
+  "description": "End-to-end tests of the running Docker Compose stack",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

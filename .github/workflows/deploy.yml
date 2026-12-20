@@ -1,10 +1,10 @@
 name: Deploy to GitHub Pages
 
-# Runs only after CI succeeds on main (CLAUDE.md 8.2). Repo name is read from the
+# Runs only after the Integration E2E workflow succeeds on main (CAPSTONE.md C5). Repo name is read from the
 # event, so base-href works for any repository without editing this file.
 on:
   workflow_run:
-    workflows: ["CI"]
+    workflows: ["Integration E2E"]
     types: [completed]
     branches: [main]
 
@@ -28,13 +28,13 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
@@ -57,15 +57,15 @@ jobs:
       - name: Build (base-href = repo path)
         run: npm run build -- --configuration production --base-href "/${{ github.event.repository.name }}/"
 
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
         with:
           enablement: true   # turn Pages on (Actions source) using the workflow token; no manual Settings step
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: frontend/dist/smell-risk-dashboard/browser
 
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

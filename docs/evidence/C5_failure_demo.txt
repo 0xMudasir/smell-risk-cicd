@@ -1,0 +1,42 @@
+Failure demo, 2026-12-20: pull request #8 breaks one PHP test on purpose.
+The same pull request changes a comment in the Angular app, so Frontend CI runs too.
+
+$ git diff (the PHP part)
+diff --git a/php-api/tests/HealthTest.php b/php-api/tests/HealthTest.php
+index 4398620..d049ffd 100644
+--- a/php-api/tests/HealthTest.php
++++ b/php-api/tests/HealthTest.php
+@@ -11,7 +11,7 @@ final class HealthTest extends ApiTestCase
+         $response = $this->request('GET', '/api/health');
+         $body = self::json($response);
+ 
+-        self::assertSame(200, $response->getStatusCode());
++        self::assertSame(201, $response->getStatusCode());
+         self::assertSame('ok', $body['status']);
+         self::assertTrue($body['model_loaded']);
+         self::assertSame('1.2.3', $body['version']);
+$ gh run list --branch ci/c5-failure-demo
+Frontend CI	success	https://github.com/0xMudasir/smell-risk-cicd/actions/runs/50617888318
+Backend CI	failure	https://github.com/0xMudasir/smell-risk-cicd/actions/runs/50617888325
+Integration E2E	success	https://github.com/0xMudasir/smell-risk-cicd/actions/runs/50617888343
+
+$ gh pr checks 8
+PHP API              fail  13s
+Build (docker)       pass  27s
+Build (production)   pass  27s
+Integration E2E      pass  1m25s
+ML service           pass  29s
+Model smoke test     pass  26s
+Unit tests           pass  3s
+
+From the log of the failed job:
+There was 1 failure:
+
+1) SmellRisk\Api\Tests\HealthTest::testReportsApiMlAndDatabase
+Failed asserting that 200 is identical to 201.
+
+/home/runner/work/smell-risk-cicd/smell-risk-cicd/php-api/tests/HealthTest.php:14
+
+FAILURES!
+Tests: 46, Assertions: 104, Failures: 1.
+##[error]Process completed with exit code 1.
