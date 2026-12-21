@@ -1,0 +1,69 @@
+Security group and instance, 2026-12-21, region ap-south-1. Account ID and the owner's IP address removed.
+
+$ aws ec2 describe-security-groups --filters Name=tag:Project,Values=smell-risk-capstone
+[
+    {
+        "GroupName": "smell-risk-sg",
+        "GroupId": "sg-04a1bbea8a380f46c",
+        "Description": "Smell Risk: SSH from owner, HTTP from anywhere",
+        "Inbound": [
+            {
+                "Port": 80,
+                "Protocol": "tcp",
+                "IPv4": [
+                    "0.0.0.0/0"
+                ],
+                "IPv6": [
+                    "::/0"
+                ]
+            },
+            {
+                "Port": 22,
+                "Protocol": "tcp",
+                "IPv4": [
+                    "<owner-ip>/32"
+                ],
+                "IPv6": []
+            }
+        ],
+        "Tags": [
+            {
+                "Key": "Name",
+                "Value": "smell-risk"
+            },
+            {
+                "Key": "Project",
+                "Value": "smell-risk-capstone"
+            }
+        ]
+    }
+]
+
+$ aws ec2 describe-instances --filters Name=tag:Project,Values=smell-risk-capstone
+[
+    {
+        "Id": "i-0a0870b9a650b47ab",
+        "Type": "t3.small",
+        "State": "running",
+        "PublicDns": "ec2-13-126-11-53.ap-south-1.compute.amazonaws.com",
+        "Image": "ami-01545e17d67f713fd",
+        "SecurityGroups": [
+            "smell-risk-sg"
+        ],
+        "Imdsv2": "required",
+        "Credits": {
+            "CoreCount": 1,
+            "ThreadsPerCore": 2
+        },
+        "Tags": [
+            {
+                "Key": "Name",
+                "Value": "smell-risk"
+            },
+            {
+                "Key": "Project",
+                "Value": "smell-risk-capstone"
+            }
+        ]
+    }
+]

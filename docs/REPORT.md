@@ -155,8 +155,8 @@ The capstone phases turned the dashboard into three services. Evidence for each 
   stores a history in SQLite, and calls the Flask model service, which has no public port.
 - **Containers:** one multi-stage image per service (ml 812 MB, api 726 MB, ui 242 MB), started in health order by
   Docker Compose.
-- **Images and cloud:** images go to GHCR after the end-to-end test passes on `main`. The EC2 scripts are written and
-  tested against a simulator. The real deployment still needs AWS credentials.
+- **Images and cloud:** images go to GHCR after the end-to-end test passes on `main`. The application runs on one
+  `t3.small` in the AWS Mumbai region at http://ec2-13-126-11-53.ap-south-1.compute.amazonaws.com.
 - **Ansible:** the playbook installs six monitoring packages in all three containers. Its second run reports
   `changed=0` on each.
 

@@ -1,0 +1,20 @@
+On ec2-13-126-11-53.ap-south-1.compute.amazonaws.com, 2026-12-21
+$ docker compose ps
+NAME        IMAGE                                     STATUS                   PORTS
+smell-api   ghcr.io/0xmudasir/smell-risk-api:latest   Up 6 minutes (healthy)   127.0.0.1:8000->80/tcp
+smell-ml    ghcr.io/0xmudasir/smell-risk-ml:latest    Up 6 minutes (healthy)   5000/tcp
+smell-ui    ghcr.io/0xmudasir/smell-risk-ui:latest    Up 6 minutes (healthy)   0.0.0.0:80->80/tcp, [::]:80->80/tcp
+
+$ grep -E "^(UI_PORT|API_PORT|APP_ENV)=" .env
+UI_PORT=80
+API_PORT=127.0.0.1:8000
+APP_ENV=production
+
+$ git log --oneline -1
+dd98d14 Merge pull request #9 from 0xMudasir/docs/c8-paper-devops
+
+$ docker images
+REPOSITORY                         TAG       SIZE
+ghcr.io/0xmudasir/smell-risk-ui    latest    242MB
+ghcr.io/0xmudasir/smell-risk-ml    latest    812MB
+ghcr.io/0xmudasir/smell-risk-api   latest    726MB

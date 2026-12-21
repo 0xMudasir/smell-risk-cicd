@@ -1,5 +1,7 @@
 # Deploy to AWS EC2
 
+**Live deployment:** http://ec2-13-126-11-53.ap-south-1.compute.amazonaws.com (region `ap-south-1`).
+
 One `t3.small` runs the same three containers as Docker Compose on a laptop. Only ports 22
 (your IP address) and 80 (everyone) are open.
 

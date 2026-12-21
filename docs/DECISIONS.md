@@ -538,3 +538,15 @@ One entry per non-trivial decision: *decision, alternatives, reason, effect*
 - **Alternatives:** Hold the release until AWS access exists.
 - **Reason:** `CAPSTONE.md` 0.2 says to finish everything else first. The release is complete without a server.
 - **Effect:** After the deployment, the cloud paragraph, README and evidence map change, and a `v2.0.1` follows.
+
+### C6.6 Region ap-south-1, passed explicitly
+- **Decision:** Deploy to Mumbai (`ap-south-1`). The scripts get `AWS_REGION=ap-south-1` instead of the region saved in the AWS settings.
+- **Alternatives:** Edit `~/.aws/config`; use the console's region (Stockholm).
+- **Reason:** The saved region was not a valid AWS region name, and the guardrails rule out editing files outside the repository. Mumbai is the closest region to the owner and was the C0 default.
+- **Effect:** Anyone running the scripts by hand on this machine sets `AWS_REGION` first, or fixes the region with `aws configure set region ap-south-1`.
+
+### C6.7 The model service's health check is left at 5 seconds
+- **Decision:** Keep the timeout.
+- **Alternatives:** Raise it to 10 seconds and publish new images.
+- **Reason:** It timed out four times on EC2, only while Ansible was installing packages, and recovered without a restart. Compose does not restart a container for being unhealthy, so the app kept answering, and the smoke test passed.
+- **Effect:** `docker compose ps` can show `smell-ml` as unhealthy for a minute or two after the playbook runs.

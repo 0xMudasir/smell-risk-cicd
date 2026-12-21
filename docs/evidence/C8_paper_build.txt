@@ -1,10 +1,10 @@
 Paper build in GitHub Actions (workflow "Paper"), TeX Live from Ubuntu packages
-run: https://github.com/0xMudasir/smell-risk-cicd/actions/runs/50618753230
+run: https://github.com/0xMudasir/smell-risk-cicd/actions/runs/50815689894
 result: success
-commit: 483c044
+commit: b040adf
 undefined references or citations: none (the workflow fails otherwise)
 overfull lines: none
-Output written on paper.pdf (16 pages, 452294 bytes).
+Output written on paper.pdf (16 pages, 452703 bytes).
 
 Committed copy:
-1e300df06196d7063eccc0f4690366d6f5b17448544043a533a12ffffe9198e9 *paper.pdf
+c90dcf23b2035f49b98513ec6683b8da894588382fa21cb295164160e4afb17c *paper.pdf
