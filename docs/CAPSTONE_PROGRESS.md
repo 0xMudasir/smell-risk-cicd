@@ -10,8 +10,8 @@ Resume rule: read this file first, then continue from the first phase that is no
 | C3 Angular to PHP | done | #5 |
 | C4 Docker + Compose | done | #6 |
 | C5 Decoupled CI + E2E | done | #7 |
-| C6 Images + EC2 | files done (#10), **EC2 deployment waits for AWS access** | #10, #12 |
-| C7 Ansible | done locally (#11), rerun on EC2 when it exists | #11 |
+| C6 Images + EC2 | done | #10, #12, #13 |
+| C7 Ansible | done | #11, #13 |
 | C8 Paper + final docs | done | #9 |
 
 ## Accounts (checked 2026-12-20)
@@ -21,12 +21,12 @@ Resume rule: read this file first, then continue from the first phase that is no
 | GitHub push | yes | |
 | GitHub CLI | yes | scopes: repo, workflow, read:org, gist |
 | Docker | yes | Docker Desktop has to be started after a reboot |
-| AWS | **no** | no CLI and no credentials on this machine; only C6 provisioning depends on it |
+| AWS | yes (2026-12-21) | IAM user `smell-risk-bot`; the saved region is not valid, so scripts pass `AWS_REGION=ap-south-1` |
 | Overleaf | n/a | owner only |
 
 ## Blocked
 
-- C6 provisioning: waits for AWS credentials. All other work continues.
+Nothing is blocked.
 
 ## Log
 
@@ -142,3 +142,14 @@ Gap table at the start of the capstone:
 - **Evidence:** `C8_paper_build.txt`.
 - **Why (viva):** The paper points to a release, and the release contains the data, the code, the model and the
   containers, so every number can be traced back.
+
+### C6 and C7 on AWS (2026-12-21)
+
+- **Done:** one `t3.small` in `ap-south-1` created by `provision.sh`, set up and started by `deploy.sh`. Ansible ran on the
+  host, twice.
+- **Key output:** smoke test and three browser tests pass against http://ec2-13-126-11-53.ap-south-1.compute.amazonaws.com; ports 5000 and 8000 do not answer
+  from outside; second Ansible run `changed=0 failed=0` on all three containers.
+- **Evidence:** `C6_bootstrap_versions.txt`, `C6_compose_ps_ec2.txt`, `C6_smoke_ec2.txt`, `C6_security_group.txt`,
+  `C7_ansible_ec2.txt`.
+- **Observation:** during the first playbook run, four health checks of `smell-ml` timed out while packages were being
+  installed. It recovered without a restart.

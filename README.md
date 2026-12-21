@@ -24,7 +24,7 @@ Owner: Mudasir Ali (BSSE-F23-A, Air University).
 run number. The Predict page needs the application running on your own machine (`docker compose up -d`); the other
 pages work without it.
 
-**EC2 deployment:** scripted and tested against a simulator, not yet live. See `deploy/ec2/README.md`.
+**Full application on AWS EC2:** http://ec2-13-126-11-53.ap-south-1.compute.amazonaws.com (HTTP only; it runs until it is stopped after grading). See `deploy/ec2/README.md`.
 
 Built in phases: P0 to P12 (`CLAUDE.md` Section 5), then the capstone phases C0 to C8
 (`CAPSTONE.md`, progress in `docs/CAPSTONE_PROGRESS.md`).
@@ -45,8 +45,8 @@ same pattern as the paper (`ml/reports/rq3_summary.md`). Model saved to `backend
 | 3 Repository and dataset | Public 5.8 MB dataset file with checksums, one branch per phase |
 | 4 Decoupled CI | Backend CI, Frontend CI and a required end-to-end test |
 | 5 Docker and Compose | Three images, one command to start |
-| 6 AWS EC2 | Images on GHCR and deployment scripts ready; waiting for AWS credentials |
-| 7 Ansible | Monitoring tools in all three containers; second run changes nothing |
+| 6 AWS EC2 | Live on one `t3.small` in Mumbai, from the images on GHCR |
+| 7 Ansible | Monitoring tools in all three containers, locally and on EC2; second run changes nothing |
 | 8 Paper | `docs/paper/paper.pdf`, in the Elsevier format |
 
 ## Layout

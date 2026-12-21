@@ -1,0 +1,131 @@
+Ansible on the EC2 host (ec2-13-126-11-53.ap-south-1.compute.amazonaws.com), 2026-12-21. Same playbook, run by deploy/ec2/update.sh and then once more by hand.
+
+=== Run 1 (inside deploy.sh), PLAY RECAP ===
+PLAY RECAP *********************************************************************
+smell-api                  : ok=8    changed=3    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+smell-ml                   : ok=8    changed=3    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+smell-ui                   : ok=8    changed=3    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+
+=== Run 2, full log ===
+
+PLAY [Monitoring tools in the application containers] **************************
+
+TASK [Bootstrap Python where it is missing] ************************************
+ok: [smell-api]
+ok: [smell-ml]
+ok: [smell-ui]
+
+TASK [Gather facts] ************************************************************
+ok: [smell-ui]
+ok: [smell-api]
+ok: [smell-ml]
+
+TASK [Install the monitoring packages] *****************************************
+ok: [smell-ml]
+ok: [smell-ui]
+ok: [smell-api]
+
+TASK [Read the installed packages] *********************************************
+ok: [smell-ml]
+ok: [smell-ui]
+ok: [smell-api]
+
+TASK [Check that every package is installed] ***********************************
+ok: [smell-ml] => 
+    changed: false
+    msg: All 6 packages are installed
+ok: [smell-api] => 
+    changed: false
+    msg: All 6 packages are installed
+ok: [smell-ui] => 
+    changed: false
+    msg: All 6 packages are installed
+
+TASK [Check that the tools run] ************************************************
+ok: [smell-ui] => (item=ps)
+ok: [smell-api] => (item=ps)
+ok: [smell-ml] => (item=ps)
+ok: [smell-ui] => (item=ss)
+ok: [smell-api] => (item=ss)
+ok: [smell-ml] => (item=ss)
+ok: [smell-ui] => (item=free)
+ok: [smell-api] => (item=free)
+ok: [smell-ml] => (item=free)
+
+TASK [Show the output] *********************************************************
+ok: [smell-ml] => (item=ps -eo pid,user,comm) => 
+    msg:
+    - '    PID USER     COMMAND'
+    - '      1 appuser  gunicorn'
+    - '      7 appuser  gunicorn'
+    - '      9 appuser  gunicorn'
+    - '   1639 root     sh'
+    - '   1646 appuser  python'
+    - '   1647 root     sh'
+    - '   1648 root     python3'
+    - '   1654 root     ps'
+ok: [smell-ml] => (item=ss -tln) => 
+    msg:
+    - State  Recv-Q Send-Q Local Address:Port  Peer Address:Port
+    - 'LISTEN 0      2048         0.0.0.0:5000       0.0.0.0:*   '
+    - 'LISTEN 0      4096      127.0.0.11:43145      0.0.0.0:*   '
+ok: [smell-ml] => (item=free -m) => 
+    msg:
+    - '               total        used        free      shared  buff/cache   available'
+    - 'Mem:            1905         983         398           8         737         922'
+    - 'Swap:           2047           7        2040'
+ok: [smell-api] => (item=ps -eo pid,user,comm) => 
+    msg:
+    - '    PID USER     COMMAND'
+    - '      1 root     apache2'
+    - '     17 www-data apache2'
+    - '     18 www-data apache2'
+    - '     19 www-data apache2'
+    - '     20 www-data apache2'
+    - '     21 www-data apache2'
+    - '     29 www-data apache2'
+    - '   1361 root     sh'
+    - '   1367 root     sh'
+    - '   1368 root     python3'
+    - '   1369 root     ps'
+ok: [smell-api] => (item=ss -tln) => 
+    msg:
+    - State  Recv-Q Send-Q Local Address:Port  Peer Address:Port
+    - 'LISTEN 0      4096      127.0.0.11:34657      0.0.0.0:*   '
+    - 'LISTEN 0      511          0.0.0.0:80         0.0.0.0:*   '
+ok: [smell-api] => (item=free -m) => 
+    msg:
+    - '               total        used        free      shared  buff/cache   available'
+    - 'Mem:            1905         983         398           8         737         922'
+    - 'Swap:           2047           7        2040'
+ok: [smell-ui] => (item=ps -eo pid,user,comm) => 
+    msg:
+    - '    PID USER     COMMAND'
+    - '      1 root     nginx'
+    - '     29 nginx    nginx'
+    - '     30 nginx    nginx'
+    - '   1464 root     sh'
+    - '   1470 root     sh'
+    - '   1471 root     python3'
+    - '   1477 root     ps'
+ok: [smell-ui] => (item=ss -tln) => 
+    msg:
+    - State  Recv-Q Send-Q Local Address:Port  Peer Address:Port
+    - 'LISTEN 0      4096      127.0.0.11:34987      0.0.0.0:*   '
+    - 'LISTEN 0      511          0.0.0.0:80         0.0.0.0:*   '
+ok: [smell-ui] => (item=free -m) => 
+    msg:
+    - '               total        used        free      shared  buff/cache   available'
+    - 'Mem:            1905         983         398           8         737         922'
+    - 'Swap:           2047           7        2040'
+
+TASK [Write the report on the controller] **************************************
+ok: [smell-ui -> localhost]
+ok: [smell-api -> localhost]
+ok: [smell-ml -> localhost]
+
+PLAY RECAP *********************************************************************
+smell-api                  : ok=8    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+smell-ml                   : ok=8    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+smell-ui                   : ok=8    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+

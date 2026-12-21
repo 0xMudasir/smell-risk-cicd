@@ -933,7 +933,7 @@ and the image registry only after the end-to-end gate passes on \texttt{main}.}
 \end{figure}
 
 \paragraph{Artifact availability} The code is at
-\url{https://github.com/0xMudasir/smell-risk-cicd}; release \texttt{v2.0.0}
+\url{https://github.com/0xMudasir/smell-risk-cicd}; release \texttt{v2.0.1}
 matches this paper. The research dashboard is at
 \url{https://0xmudasir.github.io/smell-risk-cicd/}. The original dataset
 file~\cite{smellycodedata} is 618\,MB because it contains the Java source of every
@@ -994,23 +994,26 @@ with the commit and \texttt{latest}. The deployment target is one AWS EC2 instan
 (\texttt{t3.small}, 2\,GB of memory, Ubuntu~24.04 LTS). Scripts in
 \texttt{deploy/ec2} create it or reuse it, install Docker, start the stack from the
 registry images and run the smoke test. The security group opens port 22 to the
-operator's address only and port 80 to everyone. We tested the provisioning script
-against a simulated AWS API and the server set-up script in a clean Ubuntu~24.04
-container. At the time of this release the stack had not yet been deployed to a real
-instance.
+operator's address only and port 80 to everyone. The application runs this way in
+the AWS Mumbai region (\texttt{ap-south-1}). From outside, the smoke test and the
+three browser tests pass against its public address, and the model and API ports do
+not answer. The scripts had first been tested against a simulated AWS API and in a
+clean Ubuntu~24.04 container.
 
 \paragraph{Configuration management} An Ansible playbook installs six monitoring
 packages (procps, htop, sysstat, iproute2, curl, lsof) in all three containers,
 checks that each one is present and runs, and writes a version report per
 container. It connects through Docker, so no container needs an SSH server. A
 first task installs Python where it is missing, because Ansible modules need it.
-We ran the playbook twice: the second run reported \texttt{changed=0 failed=0} on every
-container, so it is idempotent.
+We ran it twice, first against the local stack and then on the EC2 host. Each time the
+second run reported \texttt{changed=0 failed=0} on every container, so it is
+idempotent. On the 2\,GB instance, package installation slowed the model service
+enough that four of its health checks timed out; it recovered without a restart.
 
 \paragraph{Reproducing the work} With Git, Docker and Python 3.13 installed:
 \begin{enumerate}
   \item \texttt{git clone https://github.com/0xMudasir/smell-risk-cicd.git}
-  \item \texttt{cd smell-risk-cicd \&\& git checkout v2.0.0}
+  \item \texttt{cd smell-risk-cicd \&\& git checkout v2.0.1}
   \item \texttt{cp .env.example .env}
   \item \texttt{docker compose up -d -{}-build -{}-wait}
   \item \texttt{bash scripts/smoke.sh http://localhost:8080}
