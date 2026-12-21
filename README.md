@@ -12,6 +12,8 @@ then adds an explainable quality gate and runs the result as a tested, container
 **[Paper (PDF)](docs/paper/paper.pdf)** · **[Live dashboard](https://0xmudasir.github.io/smell-risk-cicd/)** ·
 **[Capstone evidence](docs/CAPSTONE_EVIDENCE.md)** · **[Report](docs/REPORT.md)** · **[Decisions](docs/DECISIONS.md)**
 
+![Smell Risk Dashboard: overview page with dataset size, best model and the paper-versus-replication comparison](docs/images/dashboard-overview.png)
+
 > Different target. The paper predicts security bugs; we predict code smells. We
 > replicate the methodology and compare **patterns** (do the same metric families
 > matter? does a "3x rule" appear? do tree ensembles win?), not exact numbers.
@@ -48,6 +50,31 @@ same pattern as the paper (`ml/reports/rq3_summary.md`). Model saved to `backend
 | 6 AWS EC2 | Live on one `t3.small` in Mumbai, from the images on GHCR |
 | 7 Ansible | Monitoring tools in all three containers, locally and on EC2; second run changes nothing |
 | 8 Paper | `docs/paper/paper.pdf`, in the Elsevier format |
+
+## Features
+
+- **Replication study:** feature importance (RQ1), class separation and thresholds (RQ2) and 11 classifiers compared
+  with grouped cross-validation (RQ3) on SmellyCode++ (107,554 entities, 89 Java projects).
+- **Explainable quality gate:** every prediction gets a low, elevated or critical risk tier, the metric thresholds it
+  crosses and its top contributing metrics; the gate is evaluated against the paper's thresholds for quality, review
+  workload and explanation stability (N1 to N4).
+- **Dashboard:** Angular pages for Overview, Dataset, Features, Thresholds, Models, Predict and Pipeline.
+- **REST API:** PHP endpoints for health, model info, input schema, single and batch prediction, with a SQLite
+  prediction history; a Flask and gunicorn service serves the XGBoost model.
+- **Delivery:** separate backend, frontend and end-to-end CI, Docker images on GHCR, deployment to AWS EC2 and
+  monitoring tools installed with Ansible.
+
+## Tech stack
+
+| Area | Tools |
+|---|---|
+| Machine learning | Python, pandas, scikit-learn, XGBoost, SHAP |
+| Model service | Flask, gunicorn |
+| API | PHP 8.4, Apache, SQLite, PHPUnit |
+| Frontend | Angular, TypeScript |
+| Testing | pytest, PHPUnit, Playwright |
+| DevOps | Docker Compose, GitHub Actions, GHCR, AWS EC2, Ansible |
+| Paper | LaTeX (Elsevier `elsarticle`) |
 
 ## Layout
 
@@ -230,17 +257,22 @@ docker compose up -d --build --wait
 cd e2e && npm ci && npx playwright install chromium && npx playwright test
 ```
 
-To make the site live (one-time, needs your GitHub account):
-
-```bash
-# 1. create a repo (e.g. smell-risk-cicd) and add it as the remote
-git remote add origin https://github.com/<you>/smell-risk-cicd.git
-git push -u origin main
-
-# 2. GitHub → Settings → Pages → Source: "GitHub Actions"
-```
-
 The workflows run on push; when Integration E2E is green, CD deploys and the top-bar build tag shows the new SHA
 and run number on the live site (this is how the demo proves CD worked). The live
 Predict page calls the local PHP API (`docker compose up -d`); elsewhere it shows
 the offline state.
+
+## Roadmap
+
+- Score real source files in CI by extracting the metrics from code (see D7.1 in `docs/DECISIONS.md`).
+- Move the deployed gate to the learned cut-offs once they are reviewed (D12.7).
+- Serve the EC2 deployment over HTTPS.
+
+## License
+
+The code is released under the [MIT License](LICENSE). The SmellyCode++ dataset is CC0 1.0 (see
+`data/public/README.md`); the replicated paper belongs to its authors.
+
+## Contact
+
+Mudasir Ali, Air University, Islamabad · GitHub [@0xMudasir](https://github.com/0xMudasir)
